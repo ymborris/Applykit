@@ -40,11 +40,13 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 
 The current workspace has an ignored `.env.local` with the ApplyKit publishable configuration. Never commit it or put a service-role key in `NEXT_PUBLIC_*` variables.
 
+The account page supports passwordless **Email sign-in link** creation as well as password signup. Redirects use the current browser origin. The ApplyKit project's site URL and `/account` redirect allowlist must include every preview origin; the current Arena preview and localhost were configured, and the Netlify Deploy Preview origin must be added when it becomes available.
+
 ## Owner bootstrap
 
 The new ApplyKit project had zero auth users when setup began. Do not assume the organization member UUID is an ApplyKit auth user UUID.
 
-1. Create or sign in to an ApplyKit auth user through the app.
+1. Create or sign in to an ApplyKit auth user through the app using either a password or the **Email sign-in link** option.
 2. Confirm that user exists in the ApplyKit project’s `auth.users` table.
 3. From the service role, insert that auth UUID into `public.admins` with `role = 'owner'` (or update an existing row).
 4. Sign in again and open `/admin/hosting`. The owner can manage roles, read admin catalog records, and enter hosting snapshots.

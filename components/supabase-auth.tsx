@@ -40,10 +40,33 @@ export function SupabaseAuth() {
   async function signUp() {
     if (!client) return;
     setBusy(true); setError(''); setMessage('');
-    const { data, error: authError } = await client.auth.signUp({ email, password });
+    const { data, error: authError } = await client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/account` },
+    });
     if (authError) setError(authError.message);
     else if (data.session) setMessage('Account created and signed in.');
     else setMessage('Check your email to confirm your account, if confirmation is enabled.');
+    setBusy(false);
+  }
+
+  async function sendMagicLink() {
+    if (!client) return;
+    if (!email) {
+      setError('Enter your email address first.');
+      return;
+    }
+    setBusy(true); setError(''); setMessage('');
+    const { error: authError } = await client.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: `${window.location.origin}/account`,
+        shouldCreateUser: true,
+      },
+    });
+    if (authError) setError(authError.message);
+    else setMessage('Check your email for a secure sign-in link. It can also create your account if needed.');
     setBusy(false);
   }
 
@@ -65,8 +88,12 @@ export function SupabaseAuth() {
       </div>
       {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
       {message ? <div className="notice notice-success">{message}</div> : null}
-      <div className="form-actions"><button className="button button-primary" type="button" onClick={signIn} disabled={busy || !email || password.length < 6}>Sign in</button><button className="button button-secondary" type="button" onClick={signUp} disabled={busy || !email || password.length < 6}>Create account</button></div>
-      <p className="small muted">Use a password of at least 6 characters. Supabase may require email confirmation.</p>
+      <div className="form-actions">
+        <button className="button button-primary" type="button" onClick={signIn} disabled={busy || !email || password.length < 6}>Sign in</button>
+        <button className="button button-secondary" type="button" onClick={signUp} disabled={busy || !email || password.length < 6}>Create account</button>
+        <button className="button button-secondary" type="button" onClick={sendMagicLink} disabled={busy || !email}>Email sign-in link</button>
+      </div>
+      <p className="small muted">Use a password of at least 6 characters, or request a passwordless email link. Supabase may require email confirmation.</p>
     </div>
   );
 }
