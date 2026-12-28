@@ -217,6 +217,81 @@ The following are research findings, not a claim that every record is ready for 
 - **Freshness flag:** the official page was checked on 2026-12-28 but displays `Date modified: 2011-04-26`. Reverify against the active application guide before implementation.
 - **Source, last checked 2026-12-28:** https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/temporary-resident-visa-application-photograph-specifications.html
 
+#### UK-01 — `uk-visa-digital` — UK visa/permission digital facial photo
+
+- **Country/category:** United Kingdom / visa or permission digital facial photo. This is separate from the UK passport record below.
+- **Digital:** vertical JPG/JPEG; at least 600×750 px; at least 50 KB and no more than 6 MB. The customer page requires a clear, colour, well-lit photo, a plain light-coloured background, the whole head and top of shoulders, and no other people or objects.
+- **Alteration/operations:** the customer page says the photo must not be altered by computer software or other means, gives filters as an example, and prohibits mirroring/flipping. It permits a phone or tablet photo, but does not establish permission for background replacement, retouching, or AI editing.
+- **Conflict:** HM Passport Office examiner guidance version 51 (updated 4 March 2026), §3.15, can accept some digitally edited photos when likeness is preserved, including background shadow/mark removal and brightness/contrast filters. It rejects facial enhancement and filters that add textures/special effects or change apparent age. This is not permission to apply those operations to a customer export: the customer-facing “unaltered” wording remains in conflict.
+- **Launch state:** `verification_status = conflict`; `launch_enabled = false`; background replacement, filters, retouching, and compliant edited export remain disabled. Any cropping operation also requires explicit category/channel resolution rather than inference from the examiner workflow.
+- **Sources, last checked 2026-12-28:**
+  - https://www.gov.uk/guidance/how-to-take-a-photo-for-a-visa-application-or-permission (published 12 February 2026)
+  - https://www.gov.uk/government/publications/photographic-standards/photo-standards-accessible (version 51, especially §3.15)
+
+#### UK-02 — `uk-passport-digital` — UK passport online digital photo
+
+- **Country/category:** United Kingdom / passport online Digital Customer Service upload; do not merge with the UK visa record.
+- **Digital:** at least 600×750 px; at least 50 KB and no more than 10 MB; clear, colour, and unaltered by computer software. A new photo is required in the last month. For a photo taken on the applicant's own device, the page says to include head, shoulders, and upper body and explicitly says: “Do not crop your photo - it will be done for you.”
+- **Paper/examiner distinction:** the examiner guide describes paper photos as 45 mm high × 35 mm wide with crown-to-chin head size 29–34 mm, and describes HMPO's own cropping/centring of scanned paper photos. Those examiner operations are not customer permission to crop or edit a digital upload.
+- **Conflict/launch state:** customer “unaltered”/“do not crop” wording conflicts with the examiner guide's acceptance of some edits/filters and its paper-photo processing workflow. Keep `verification_status = conflict`, `launch_enabled = false`, and reference-only until the customer operation rules are resolved. Do not transfer the 10 MB passport limit to the 6 MB visa limit.
+- **Sources, last checked 2026-12-28:**
+  - https://www.gov.uk/photos-for-passports
+  - https://www.gov.uk/government/publications/photographic-standards/photo-standards-accessible (version 51, §§3.15 and 6.4)
+
+#### EU-01 — `schengen-visa-icao` — Schengen visa ICAO/photo route (research only)
+
+- **Country/category:** Schengen visa application; destination consulate and document channel must be established before creating a country/category-specific preset. Do not treat this as one universal digital-upload specification.
+- **European Commission route:** the official application page requires an ICAO-compliant photo and directs applicants to the destination consulate. The Commission-hosted ICAO PDF is indexed with a six-month recency limit, 35–40 mm width, and a face occupying 70–80% of the photograph, but direct PDF retrieval failed; those excerpts are observations, not a complete verified record.
+- **Direct France-Visas instructions:** the English instruction document says no more than six months old, 35–40 mm wide, face 70–80%, sharp/clear/high-quality, colour-neutral, plain light-coloured background, uniform lighting, and no shadows/flash reflections. The French visa document instead states 35 mm wide × 45 mm high, face 32–36 mm from chin to crown excluding hair, and a uniform light blue/grey background with white prohibited. These statements, plus different destination/channel rules, must be reconciled rather than silently choosing one preset.
+- **Launch state:** `verification_status = conflict`; `launch_enabled = false`; no crop or background-replacement operation is enabled for a generic Schengen record. A launch record needs the destination consulate's current official channel requirements and all required fields.
+- **Sources, last checked 2026-12-28:**
+  - https://home-affairs.ec.europa.eu/policies/schengen/schengen-visas/applying-schengen-visa_en
+  - https://france-visas.gouv.fr/documents/d/france-visas/iso_iec_fv_visa_photograph_requirements_en
+  - https://france-visas.gouv.fr/documents/d/france-visas/iso_iec_normes_photos_fr
+  - Indexed Commission ICAO PDF (direct fetch failed): https://home-affairs.ec.europa.eu/system/files/2016-12/icao_photograph_guidelines_en.pdf
+
+#### CN-01 — `china-visa-cameroon` — China visa route through the Chinese Embassy in Cameroon
+
+- **Country/category:** China / visa application through the Chinese Embassy in Cameroon; this is not a Chinese passport or travel-document specification.
+- **Current Cameroon visa page:** updated 12 June 2026, it requests the visa application form and two recent, front-facing, colour, white-background, bare-head passport photos. Its submission instructions describe one photo within six months, bare-head, white background, colour, “1.5寸” (1.5-inch), with no accessories. The page does not supply a complete pixel/file-size/head-geometry specification, so those values remain `unknown`.
+- **Older visa-photo source:** the Chinese Embassy in Australia page dated 23 November 2016 states 48×33 mm, head width 15–22 mm, head height 28–33 mm, photo taken within six months, neutral expression, eyes open/lips closed/ears visible, white or close-to-white background without an edge frame, and glossy photo paper.
+- **Further category conflict:** the official Cameroon Chinese passport/travel-document guidance indexed for 2021 uses 48×33 mm but gives head width 21–24 mm and head length 28–33 mm. That is a different document category and must not be used to fill the foreign-visa record; its direct page retrieval also remains a verification task.
+- **Launch state:** `verification_status = conflict`; `launch_enabled = false`. Do not choose between the old head-width ranges, convert “1.5寸” into an assumed exact size, or enable editing/cropping from these observations.
+- **Sources, last checked 2026-12-28:**
+  - https://cm.china-embassy.gov.cn/lqfw/lszj/fhqz/202305/t20230511_11075268.htm (updated 12 June 2026)
+  - https://au.china-embassy.gov.cn/eng/lsfw_12/vc/201611/t20161123_1002346.htm (dated 2016)
+  - Indexed Cameroon passport/travel-document observation (different category; direct retrieval pending): http://cm.china-embassy.gov.cn/chn/lqfw/lszj/hzlxz/202106/t20210629_9083285.htm
+
+#### IN-01 — `india-regular-visa` — India regular-visa digital photograph
+
+- **Country/category:** India / regular visa through Indian Visa Online; keep separate from eVisa.
+- **Observed requirements:** the official regular-visa instruction page states JPEG, minimum 10 KB and maximum 300 KB, equal height and width, full face/front view/eyes open, centered full head from hair to chin, plain light-coloured or white background, and no shadows or borders. It states head size 25–35 mm.
+- **Incomplete field:** the retrieved eye-height sentence is truncated (“between 1-1/8 inches to 1-3.”), so `eye_line` is `unknown`; do not repair it by guessing. The older `VSS_IMAGE.pdf` contains 350×350–1000×1000 px but old 2013 examples and must not be mixed into this record without current-source verification.
+- **Launch state:** `verification_status = draft`; `launch_enabled = false`; complete the eye-line and channel requirements and directly recheck the current instructions before any crop/export.
+- **Sources, last checked 2026-12-28:** https://indianvisaonline.gov.in/visa/instruction.html ; historical reference only: https://indianvisaonline.gov.in/visa/VSS_IMAGE.pdf
+
+#### IN-02 — `india-evisa` — India eVisa digital photograph
+
+- **Country/category:** India / eVisa upload; do not inherit the regular-visa file-size limit or eye-line rule.
+- **Indexed official guidance observation:** JPEG, minimum 10 KB and maximum 1 MB, equal height/width, full face/front view/eyes open/without spectacles, centered full head from hair to chin, plain light-coloured or white background, and no shadows or borders. Direct retrieval of the eVisa instructions did not expose a complete current instruction page, so this is not launch verification.
+- **Launch state:** `verification_status = draft`; `launch_enabled = false`; directly retrieve and reconcile the current eVisa instructions, including the distinction between 1 MB eVisa and 300 KB regular-visa limits.
+- **Sources, last checked 2026-12-28:** https://indianvisaonline.gov.in/evisa/tvoa.html (indexed excerpt; direct fetch incomplete)
+
+#### NG-01 — `nigeria-passport-photo` — Nigerian passport photo compliance page
+
+- **Country/category:** Nigeria / passport photo upload; this is not evidence of a visa-category specification.
+- **Observed requirements:** the official passport image-compliance page says image size less than 2 MB and “resolution should be 600x800 px,” with a white background, hair clear of face/ears, no headphones/masks, and proper lighting. It also mentions ICAO relaxation for children under five.
+- **Ambiguity:** the page does not make clear whether 600×800 is an exact requirement or a minimum/resolution target. Do not silently turn it into exact dimensions or a visa rule.
+- **Launch state:** `verification_status = draft`; `launch_enabled = false`; clarify dimensions and the applicable application channel before implementation.
+- **Sources, last checked 2026-12-28:** https://passport.immigration.gov.ng/image-compliance
+
+#### NG-02 — `nigeria-evisa` — Nigeria eVisa photo channel
+
+- **Country/category:** Nigeria / eVisa; the portal currently exposes a login step and no public numeric photo specification in the fetched landing page.
+- **Research observation:** the indexed April 2026 Nigerian Immigration Service service-level document mentions passport-size photos for visa categories and, for some categories, recent clear photos with white backgrounds. Direct PDF retrieval failed, and the eVisa landing page did not provide a complete upload specification. No dimensions, file format, size limit, or permitted edit operation is established here.
+- **Launch state:** `verification_status = draft`; `launch_enabled = false`; obtain the current category-specific official instructions before creating a preset.
+- **Sources, last checked 2026-12-28:** https://evisa.immigration.gov.ng/ ; indexed service-level document (direct fetch failed): https://immigration.gov.ng/wp-content/uploads/2026/04/SERVICE-LEVEL-AGREEMENT-2026_.pdf
+
 ### 4.4 Separate categories and worldwide research queue
 
 The following require separate records and source review. They must not be copied from visa or PR records:
@@ -224,7 +299,7 @@ The following require separate records and source review. They must not be copie
 - **USA passport:** official passport guidance is separate and currently emphasizes original, unedited photos and prohibits filters/digital changes/AI for the relevant passport workflow. Online renewal has separate digital requirements. Research URL: https://travel.state.gov/en/passports/apply/help/photos.html
 - **Canada passport:** official passport guidance is separate from PR and visitor visa. It includes commercial/professional/unaltered requirements and different online-renewal digital rules. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/photos.html
 - **Canada International Experience Canada work permit:** the official IEC page has its own digital-photo requirements, including at least 35×45 mm and at least 420×540 pixels, JPEG/JPEG2000, and a 60–240 kB ideal range. Do not merge it with the visitor-visa record. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/apply-work-permit.html
-- **All other countries worldwide:** they are in scope for the Passport Photo crop tool. UK, Schengen/EU, China, India, and Nigeria are priority research items, not a limit on coverage. No public spec page, crop, or export is enabled for a country/category until its official source research and all required fields are complete.
+- **All other countries worldwide:** they are in scope for the Passport Photo crop tool. UK, Schengen/EU, China, India, and Nigeria are priority research items, not a limit on coverage. Research observations for those items are recorded above with draft/conflict states; they are not launch verification. No public spec page, crop, or export is enabled for a country/category until its official source research and all required fields are complete.
 
 ## 5. Passport Maker UX and compliance state machine
 
@@ -308,7 +383,18 @@ Application tracker and Seller Studio records are added in their later phases.
 ### 8.2 Payment processor gate
 
 - Evaluate a merchant-of-record provider in the Paddle/Lemon Squeezy class; do not assume eligibility from Cameroon.
-- Start approval/KYC early and verify the actual eligibility, supported countries, payout method, tax handling, and webhook capabilities.
+- **Paddle research (last checked 2026-12-28):** the official supported-countries document lists `CM` / Cameroon with USD and inclusive tax, and Cameroon is not in its unsupported-country table. This is customer-market/platform support, not proof that a Cameroon business account, payout, or checkout will be approved. The official go-live checklist still requires a separate live account and business/identity/domain verification, and the countries API notes that platform support does not describe account settings.
+  - https://developer.paddle.com/concepts/sell/supported-countries-locales.md
+  - https://developer.paddle.com/api-reference/countries/
+  - https://developer.paddle.com/build/onboarding/set-up-checklist
+  - https://www.paddle.com/help/legal/sanctions/which-countries-are-supported-by-paddle
+- **Stripe Managed Payments research (last checked 2026-12-28):** the official eligibility page lists supported business locations in Canada/US, named European countries, and Australia/Hong Kong/Japan/Singapore; Cameroon is not listed. It also requires direct integrations, eligible digital products, rights to distribute, and fully automated delivery. No Cameroon business-location path is established by this research; do not select it as the launch fallback without provider confirmation.
+  - https://docs.stripe.com/payments/managed-payments/eligibility
+  - https://stripe.com/managed-payments/pricing
+- **Lemon Squeezy research (last checked 2026-12-28):** the official page says new sign-ups are closed and existing businesses stop processing transactions on 31 March 2027. Its supported-countries page lists bank-payout countries and does not list Cameroon; it says PayPal payouts are supported in 200+ countries/regions and instructs users not listed by PayPal or the bank-payout list not to use the service. It is not a new-signup option for this launch, and no migration is authorized.
+  - https://www.lemonsqueezy.com/
+  - https://docs.lemonsqueezy.com/help/getting-started/supported-countries
+- **Decision status:** provider research is recorded, but no payment account, production checkout, KYC submission, or PayPal fallback has been created or approved. Start approval/KYC only through the founder-approved path and verify actual eligibility, supported countries, payout method, tax handling, and webhook capabilities.
 - Decide whether a PayPal fallback is needed. Never store card data in ApplyKit or Supabase.
 - The processor decision determines whether the tiny stateless webhook is a Next.js/Netlify route or a Supabase function. Choose the cheapest simplest option after approval; no server-side image/PDF processing is allowed.
 
@@ -402,7 +488,13 @@ The MVP uses identical manual monthly snapshots in each site's separate Supabase
 
 Before selecting a model, test founder-supplied or properly licensed samples of a person, product, pet, and logo, including hair/fur, glass, multiple subjects, low light, EXIF-rotated phone photos, and high-resolution images. Measure subject retention, edge errors, false background retention, latency, memory, output alpha quality, model/runtime download bytes, and offline/cache behavior on a mid-range Android phone and iPhone.
 
-**Status:** license screen is documented above; the quality benchmark has **not been run** because no approved model artifact and representative test set have been selected. No background-removal model is approved for MVP yet. The spike must produce a report with exact artifact URLs/revisions, SHA-256 hashes, licenses/notices, quality results, and bandwidth estimates before a model is chosen.
+**Status:** license screen and GitHub artifact-metadata inspection are documented below; the quality benchmark has **not been run** because no approved model artifact and representative test set have been selected. No background-removal model is approved for MVP yet. The spike must produce a report with exact artifact URLs/revisions, SHA-256 hashes, licenses/notices, quality results, and bandwidth estimates before a model is chosen.
+
+Artifact observations, last checked 2026-12-28 (metadata only, not model approval):
+
+- rembg's official `v0.0.0` / “Models” release exposes `u2netp.onnx` as asset ID `85857953`, size **4,574,861 bytes**, at https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx (API asset: https://api.github.com/repos/danielgatis/rembg/releases/assets/85857953). rembg's source records expected MD5 `8e83ca70e441ab06c318d82300c84806` and a 320×320 ONNX Runtime input path. A direct urllib download failed with TLS EOF, so the file was not downloaded, its MD5/SHA-256 was not verified, and no inference, latency, memory, or bandwidth benchmark ran.
+- The U-2-Net repository's GitHub contents include checked-in result images under `test_data/u2netp_results` and `test_data/u2net_results`; these are result artifacts, not weights or proof of an ONNX conversion. Its inspected `saved_models/face_detection_cv2` directory contains a Haar cascade XML, not model weights. The repository `/releases/latest` request returned 404. Weight/conversion provenance and training-data terms remain unresolved.
+- These observations do not waive the requirement to verify the exact artifact, license/notices, representative quality, and total runtime/WASM bandwidth before selection.
 
 Bandwidth estimate for planning:
 
@@ -418,9 +510,9 @@ Include runtime/WASM bytes and cache behavior in the estimate, not just the mode
 | --- | --- |
 | Detailed BUILD_SPEC | Approved with the worldwide passport-photo coverage update; Phase 0 execution gates remain |
 | Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
-| Official photo specs | US/Canada research recorded above; worldwide catalog research/verification is required before each additional country/category is enabled, and existing conflicts/old sources/annual-cycle checks remain launch gates |
-| Model quality/license spike | License screen partially documented; quality benchmark and final model decision pending |
-| Payment processor | Provider eligibility/KYC, webhook choice, and PayPal fallback pending |
+| Official photo specs | US/Canada research plus UK, Schengen/EU, China, India, and Nigeria observations recorded above; every additional country/category still needs complete official verification and conflict resolution before it can be launch-enabled |
+| Model quality/license spike | License screen and GitHub artifact metadata documented; artifact download/quality benchmark and final model decision pending |
+| Payment processor | Paddle/Stripe/Lemon Squeezy eligibility research recorded; founder-approved eligibility/KYC path, webhook choice, and PayPal fallback pending |
 | Hosting actuals/reset anchor | Founder must enter Netlify Billing → Usage actuals and verify the team reset date |
 | Snapshot synchronization | Founder decision pending; MVP default is identical manual entry in both projects |
 | Pricing/free-download test | Hypotheses only; founder approval required |
@@ -490,6 +582,6 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 
 - **2026-12-28:** The founder approved this specification with the sole update that the Passport Photo crop tool covers **all countries worldwide**, not just the USA and Canada.
 - The owned `applykit.ymlux.shop` domain, route/data/payment/credit architecture, and conservative handling of strict photo categories and unresolved source conflicts are approved as documented.
-- Remaining Phase 0 execution gates are the model quality/license benchmark, payment/KYC, DNS/trademark checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit MVP approval.
+- Remaining Phase 0 execution gates are official-source conflict resolution, the model quality/license benchmark, payment/KYC, DNS/trademark checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit MVP approval.
 
 This specification update does not itself authorize MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change.
