@@ -29,12 +29,15 @@ Open the local Next.js preview. The development server binds to `0.0.0.0` for th
 Optional Supabase configuration:
 
 ```bash
-cp .env.example .env.local
+# For a fresh setup, copy .env.example to .env.local.
+# If .env.local already exists, merge the needed entries instead of overwriting it.
 # Browser configuration: ApplyKit URL and publishable key only.
 # Optional server-only sandbox configuration is documented in .env.example.
 ```
 
-Without the browser variables, the app remains in local mode and its file tools work without an account. Browser variables must never contain a service-role/secret key.
+Without the browser variables, the app remains in local mode and its file tools work without an account. Browser variables must never contain a service-role/secret key. `.env.example` now provides one complete placeholder template for Supabase, server-only keys, PayPal sandbox, and Resend. PayPal and Resend are placeholders only until their adapters are implemented; live PayPal mode and credentials remain unconfigured.
+
+For local development, fill `.env.local` directly rather than using Netlify. Netlify environment variables would only be needed for a separately approved deployment; no hosting or deployment change is being made here. The browser client accepts ApplyKit's publishable key or legacy anon key through `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. `NEXT_PUBLIC_SITE_URL` is optional; current auth redirects use the browser origin and Supabase's redirect allowlist.
 
 ## Checks
 

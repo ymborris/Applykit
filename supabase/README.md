@@ -42,7 +42,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-applykit-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 ```
 
-The current workspace has an ignored `.env.local` with the ApplyKit publishable configuration. Never commit it or put a service-role key in `NEXT_PUBLIC_*` variables.
+The current workspace has an ignored `.env.local` with the ApplyKit publishable configuration. The browser client also accepts `NEXT_PUBLIC_SUPABASE_ANON_KEY` as a legacy alternative; use only ApplyKit-owned browser-safe keys. Never commit `.env.local` or put a service-role key in any `NEXT_PUBLIC_*` variable. `NEXT_PUBLIC_SITE_URL` is optional because auth redirects currently use the browser origin and the project's redirect allowlist.
 
 The account page supports visitor email/password signup and passwordless **Email me a sign-in link** creation. The `/admin` page also supports founder email/password registration and sign-in. Redirects use the current browser origin and `/account`, `/admin`, or `/billing`. The ApplyKit project's site URL and redirect allowlist must include every preview origin; the current Arena preview and localhost were configured for these paths, and the Netlify Deploy Preview origin must be added when it becomes available. Google signup is deferred by the founder and requires no provider configuration for the current MVP.
 
