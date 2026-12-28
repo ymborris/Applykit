@@ -21,4 +21,10 @@ describe('ApplyKit Supabase schema safeguards', () => {
     expect(ownerMigration).toContain('admins_owner_all');
     expect(ownerMigration).toContain('public.is_owner()');
   });
+
+  it('scopes visitor purchase and entitlement reads to the auth user', () => {
+    expect(initialSchema).toContain('purchases_select_own');
+    expect(initialSchema).toContain('entitlements_select_own');
+    expect(initialSchema).toContain('auth.uid() = user_id');
+  });
 });

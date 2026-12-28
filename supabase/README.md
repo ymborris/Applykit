@@ -40,15 +40,21 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 
 The current workspace has an ignored `.env.local` with the ApplyKit publishable configuration. Never commit it or put a service-role key in `NEXT_PUBLIC_*` variables.
 
-The account page supports passwordless **Email sign-in link** creation as well as password signup. Redirects use the current browser origin. The ApplyKit project's site URL and `/account` redirect allowlist must include every preview origin; the current Arena preview and localhost were configured, and the Netlify Deploy Preview origin must be added when it becomes available.
+The account page supports visitor email/password signup, passwordless **Email me a sign-in link** creation, and **Continue with Google**. Redirects use the current browser origin and `/account`. The ApplyKit project's site URL and `/account` redirect allowlist must include every preview origin; the current Arena preview and localhost were configured, and the Netlify Deploy Preview origin must be added when it becomes available.
+
+Email confirmation remains enabled. Hosted Supabase projects have a best-effort built-in email service for local testing (currently rate-limited); custom SMTP is recommended for production delivery. No SMTP secret or service-role key belongs in this repository.
+
+Google sign-in requires a Google Cloud OAuth web client and the Google provider enabled in the ApplyKit Supabase dashboard. The Google authorized redirect URI is `https://gfvehtbijnxaosbyplqr.supabase.co/auth/v1/callback`; add the current app origin as an authorized JavaScript origin as well. The provider credentials must be entered securely in Supabase, never committed or pasted into the app. The current ApplyKit auth configuration has Google disabled, so the button is implemented but cannot complete Google sign-in until that provider is configured.
+
+Signed-in visitors can read their own profile, purchase history, entitlements, and credit balance through ApplyKit RLS. These records are read-only in the account overview; checkout, refunds, and subscription changes remain gated by the payment approval path.
 
 ## Owner bootstrap
 
 The new ApplyKit project had zero auth users when setup began. Do not assume the organization member UUID is an ApplyKit auth user UUID.
 
-1. Create or sign in to an ApplyKit auth user through the app using either a password or the **Email sign-in link** option.
-2. Confirm that user exists in the ApplyKit project’s `auth.users` table.
-3. From the service role, insert that auth UUID into `public.admins` with `role = 'owner'` (or update an existing row).
+1. Create or sign in to an ApplyKit auth user through the app using email/password, a passwordless email link, or Google after its provider is configured.
+2. Confirm the email and verify that the real user exists in the ApplyKit project’s `auth.users` table. Do not insert directly into `auth.users` or invent credentials.
+3. Through the authorized service-role administrative path, insert that actual auth UUID into `public.admins` with `role = 'owner'` (or update an existing row).
 4. Sign in again and open `/admin/hosting`. The owner can manage roles, read admin catalog records, and enter hosting snapshots.
 
 Owner access is highest privilege, but it does not bypass official-source verification, background-model approval, production payments, deployment credits, or production MVP approval. No owner email or UUID is hardcoded in the repository.

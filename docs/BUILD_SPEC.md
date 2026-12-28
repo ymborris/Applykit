@@ -14,6 +14,8 @@
 
 **Supabase amendment — 2026-12-28:** The founder subsequently authorized a separate ApplyKit Free project in the same Supabase login and existing organization as MarketLift, without creating another account or organization for quota. The ApplyKit project was created in `us-west-2`; the initial schema, country seed, and owner-role migrations were applied from Git to ApplyKit only. The owner/admin control center was added with owner-only role management. Netlify Deploy Previews are the intended test path, but Netlify is unavailable in the current sandbox, so no preview was created and Vercel was not substituted. No production deployment, payments/KYC, MarketLift change, or PR merge is authorized by this amendment.
 
+**Account/auth amendment — 2026-12-28:** The founder requested self-service visitor accounts like MarketLift, including email signup for the founder and visitors, purchase/entitlement management, and Google quick signup beside normal signup. The local UI now supports email/password, passwordless email links, Google OAuth initiation, and RLS-scoped account purchase/entitlement views. Google provider credentials and production email delivery remain external Supabase configuration tasks. This request does not enable payments/KYC, production deployment, hosting/DNS changes, MarketLift changes, or a PR merge.
+
 ## 1. Source of truth and scope
 
 This specification expands the founder's ApplyKit brief, Hosting Amendment 1, Admin Credit Dashboard Amendment 2, and the branch/preview workflow. The founder's brief remains the product source of truth; official government sources control photo requirements.

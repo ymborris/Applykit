@@ -188,6 +188,13 @@ input:disabled, select:disabled, textarea:disabled { background: #f1f3f7; color:
 .document-preview { max-height: 560px; padding: 26px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: white; white-space: pre-wrap; font-family: Georgia, serif; font-size: 14px; line-height: 1.65; }
 .auth-panel { max-width: 520px; }
 .auth-panel .form-actions { margin-top: 8px; }
+.account-overview { margin-top: 18px; }
+.account-overview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.account-overview-heading h2 { margin-top: 8px; }
+.account-overview-heading p { margin-bottom: 0; }
+.account-records { margin-top: 8px; }
+.account-records h3 { font-size: 18px; }
+.account-records .table-wrap { margin-top: 8px; }
 .catalog-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #eed49e; border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-size: 13px; }
 .catalog-status strong { color: var(--ink); }
 .disabled-control { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f5f6f9; color: var(--muted); }
@@ -227,6 +234,8 @@ td.mono { overflow-wrap: anywhere; }
   .page-shell { padding-top: 32px; }
   .card { padding: 18px; }
   .stat-grid { grid-template-columns: 1fr; }
+  .account-overview-heading { display: block; }
+  .account-overview-heading .button { margin-top: 12px; }
   .catalog-status { display: block; }
   .catalog-status span { display: block; margin-top: 6px; }
 }
