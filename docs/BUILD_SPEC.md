@@ -1,18 +1,21 @@
 # ApplyKit — BUILD_SPEC
 
-**Document status:** Phase 0 draft for founder approval
+**Document status:** Founder-approved with the worldwide passport-photo scope update; Phase 0 gates remain
 
 **Last updated:** 2026-12-28
 
 **Domain decision:** `applykit.ymlux.shop` — the founder confirmed that this domain is already owned. No domain purchase is required.
 
-**Approval gate:** This document authorizes review and Phase 0 research only. MVP scaffolding and production deployment require separate founder approval, as required by the project brief.
+**Founder decision — 2026-12-28:** Approved this specification with one update: the Passport Photo crop tool must cover **all countries worldwide**, not only the USA and Canada. Official-source verification remains mandatory before any country/category export or public spec page.
+
+**Approval gate:** Spec approval does not waive the Phase 0 verification, model, payment, DNS/trademark, hosting, preview, or credit gates. MVP scaffolding and production deployment still require the explicit MVP approval described below.
 
 ## 1. Source of truth and scope
 
 This specification expands the founder's ApplyKit brief, Hosting Amendment 1, Admin Credit Dashboard Amendment 2, and the branch/preview workflow. The founder's brief remains the product source of truth; official government sources control photo requirements.
 
 - Build one ApplyKit platform with one account, one shared entitlement/credit balance, and multiple tool suites.
+- The Passport Photo crop tool has worldwide coverage: all countries are in scope, not only the USA and Canada. USA/Canada are initial research records, not a product limitation.
 - Do not modify MarketLift. ApplyKit has its own repository, Netlify site, and Supabase project.
 - Use Next.js, Supabase Auth, and Netlify patterns, subject to the hosting budget rules below.
 - Core image/PDF processing runs in the browser. Files must not be uploaded for processing.
@@ -48,8 +51,8 @@ Public tool and specification pages are statically generated where possible. The
 | Route | Purpose | Phase |
 | --- | --- | --- |
 | `/` | Platform home and suite navigation | 1 |
-| `/passport-photo-maker` | Country/category selector and browser-local editor | 1 |
-| `/passport-photo-maker/[specSlug]` | Static SEO page and entry point for one verified spec | 1 |
+| `/passport-photo-maker` | Worldwide country/category selector and browser-local editor | 1 |
+| `/passport-photo-maker/[specSlug]` | Static SEO page and entry point for one verified spec from any country | 1 |
 | `/cv-maker` | CV editor using the saved profile | 1 |
 | `/cover-letter-maker` | Cover letter using the same saved profile | 1 |
 | `/application-bundle` | CV, cover letter, and permitted photos in one ZIP | 1 |
@@ -72,6 +75,8 @@ Public tool and specification pages are statically generated where possible. The
 | `/pdf/protect`, `/pdf/sign` | Protection and signing | 3 |
 
 A spec page is not public merely because a row exists in the database. Its `verification_status` must be `verified`, its required fields must be complete, and its `launch_enabled` flag must be true.
+
+The passport catalog is worldwide. The interactive country selector uses a complete ISO 3166-1 alpha-2 country/territory reference. If a country has no verified category yet, it is labelled “requirements being verified” and Crop remains disabled; public SEO pages are generated only for verified, launch-enabled specs. This preserves worldwide coverage without publishing guessed requirements.
 
 ### 3.2 Product suites
 
@@ -129,7 +134,8 @@ A separate `photo_spec_sources` table should retain one row per source observati
 5. `background_replacement_permitted = unknown` means the background-removal/replacement control is disabled for that spec. The general Background Remover remains available separately.
 6. If professional/original/unaltered requirements make a DIY editor unsuitable, use `reference_only`: show the official requirements and a specification sheet/reference, but do not label an edited output as compliant or sell it as an accepted photo. The founder must approve any reference-download behavior.
 7. Every spec page displays: “ApplyKit helps with sizing and formatting. It does not guarantee acceptance. The issuing authority makes the final decision. Check the official requirements before submitting.”
-8. Country and category dropdowns are derived from the same verified catalog. Canada must never offer Green Card Lottery, and the USA must never offer Permanent Residence Card.
+8. The interactive country selector is backed by a complete worldwide country reference. For each country, category options come only from verified records for that country. If no verified category exists, show “requirements being verified” and disable Crop. Canada must never offer Green Card Lottery, and the USA must never offer Permanent Residence Card.
+9. Worldwide coverage does not permit unverified export or publication. A country/category becomes crop-enabled only when its record is verified, complete, launch-enabled, and its requested operation is permitted.
 
 ### 4.3 Official-source research register
 
@@ -211,21 +217,21 @@ The following are research findings, not a claim that every record is ready for 
 - **Freshness flag:** the official page was checked on 2026-12-28 but displays `Date modified: 2011-04-26`. Reverify against the active application guide before implementation.
 - **Source, last checked 2026-12-28:** https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/temporary-resident-visa-application-photograph-specifications.html
 
-### 4.4 Categories deliberately not launched from the visa records
+### 4.4 Separate categories and worldwide research queue
 
 The following require separate records and source review. They must not be copied from visa or PR records:
 
 - **USA passport:** official passport guidance is separate and currently emphasizes original, unedited photos and prohibits filters/digital changes/AI for the relevant passport workflow. Online renewal has separate digital requirements. Research URL: https://travel.state.gov/en/passports/apply/help/photos.html
 - **Canada passport:** official passport guidance is separate from PR and visitor visa. It includes commercial/professional/unaltered requirements and different online-renewal digital rules. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/photos.html
 - **Canada International Experience Canada work permit:** the official IEC page has its own digital-photo requirements, including at least 35×45 mm and at least 420×540 pixels, JPEG/JPEG2000, and a 60–240 kB ideal range. Do not merge it with the visitor-visa record. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/apply-work-permit.html
-- **UK, Schengen/EU, China, India, Nigeria:** no public spec pages until each country/category has been researched from its official source and all required fields are complete.
+- **All other countries worldwide:** they are in scope for the Passport Photo crop tool. UK, Schengen/EU, China, India, and Nigeria are priority research items, not a limit on coverage. No public spec page, crop, or export is enabled for a country/category until its official source research and all required fields are complete.
 
 ## 5. Passport Maker UX and compliance state machine
 
 1. A country/category-specific SEO page can preselect a spec, but the tool always allows changing both selections.
 2. Upload is always available. The user may upload before selecting country/category.
-3. Country selection populates only categories present in the verified catalog for that country.
-4. Crop is disabled until a photo, country, and category are selected. Its label includes the selected category and dimensions when known, for example “Crop to Canada Visitor Visa (minimum 35 × 45 mm)” rather than inventing an exact size.
+3. The country selector includes the complete worldwide country reference. Country selection populates only categories present in the verified catalog for that country; countries without a verified category show “requirements being verified” and cannot be cropped.
+4. Crop is disabled until a photo, country, and verified category are selected. Its label includes the selected category and dimensions when known, for example “Crop to Canada Visitor Visa (minimum 35 × 45 mm)” rather than inventing an exact size.
 5. The live guide shows aspect ratio, head-size target, and eye-line where verified. Face detection is optional and on-device; manual drag/pinch/zoom remains available if detection fails or is not licensed/available.
 6. Checks warn about low resolution, head size, and other measurable issues. The checklist clearly separates things software cannot judge: expression, glasses, shadows, clothing, recency, and originality.
 7. Background colour is locked to the verified requirement in Passport mode. The general Background Remover may offer transparent, white, off-white, red, blue, and custom colours.
@@ -261,6 +267,7 @@ The following require separate records and source review. They must not be copie
 | Table | Purpose and important fields |
 | --- | --- |
 | `profiles` | Supabase auth user ID, display name, CV/profile JSON, consent timestamps, created/updated timestamps |
+| `countries` | Complete worldwide ISO 3166-1 alpha-2 country/territory reference: code, display name, catalog status; public read |
 | `photo_specs` | Catalog fields in §4.1; admin-controlled writes, public read only for launch-enabled verified records |
 | `photo_spec_sources` | Source observations, checked dates, excerpts, and conflict history |
 | `credit_balances` | One row per user, current integer credit balance, updated timestamp |
@@ -282,7 +289,7 @@ Application tracker and Seller Studio records are added in their later phases.
 - Payment webhooks verify the provider signature, use provider event IDs/idempotency keys, and process each event once.
 - A download reserves/consumes credits atomically; failed or cancelled downloads are reversed with explicit ledger entries. Refunds also create explicit entries rather than editing history.
 - `credit_snapshots` and admin configuration are admin read/write only. Public visitors never see the admin dashboard.
-- Static spec data may be public only when verified and launch-enabled. Draft/conflict records are not exposed through a public API.
+- The worldwide `countries` reference is publicly readable; catalog writes are admin-only. Static spec data may be public only when verified and launch-enabled. Draft/conflict records are not exposed through a public API.
 
 ## 8. Payments, credits, and preview monetization
 
@@ -409,31 +416,30 @@ Include runtime/WASM bytes and cache behavior in the estimate, not just the mode
 
 | Item | Current state |
 | --- | --- |
-| Detailed BUILD_SPEC | Drafted in this file; founder approval requested |
+| Detailed BUILD_SPEC | Approved with the worldwide passport-photo coverage update; Phase 0 execution gates remain |
 | Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
-| Official photo specs | US/Canada research recorded above; conflicts, old sources, missing fields, and annual-cycle checks remain launch gates |
+| Official photo specs | US/Canada research recorded above; worldwide catalog research/verification is required before each additional country/category is enabled, and existing conflicts/old sources/annual-cycle checks remain launch gates |
 | Model quality/license spike | License screen partially documented; quality benchmark and final model decision pending |
 | Payment processor | Provider eligibility/KYC, webhook choice, and PayPal fallback pending |
 | Hosting actuals/reset anchor | Founder must enter Netlify Billing → Usage actuals and verify the team reset date |
 | Snapshot synchronization | Founder decision pending; MVP default is identical manual entry in both projects |
 | Pricing/free-download test | Hypotheses only; founder approval required |
 
-Founder decisions still needed:
+The architecture, owned domain, and worldwide passport-photo scope are approved. The following execution decisions remain:
 
-1. Approve this architecture and the owned `applykit.ymlux.shop` domain for the beta.
-2. Choose the payment processor eligibility/KYC path and any PayPal fallback.
-3. Confirm launch country/category order beyond the USA/Canada research queue (Nigeria/UK priority?).
-4. Approve or revise credit pricing, pack sizes, and whether the first full download is free.
-5. Choose the background-removal option only after the quality/license spike.
-6. Approve reference-only behavior for strict professional/unaltered categories.
-7. Decide how hosting snapshots are shared or whether manual duplication is acceptable.
+1. Choose the payment processor eligibility/KYC path and any PayPal fallback.
+2. Set the research priority for additional countries (Nigeria/UK priority?) without narrowing the worldwide coverage requirement.
+3. Approve or revise credit pricing, pack sizes, and whether the first full download is free.
+4. Choose the background-removal option only after the quality/license spike.
+5. Approve reference-only behavior for strict professional/unaltered categories.
+6. Decide how hosting snapshots are shared or whether manual duplication is acceptable.
 
 ## 12. Phased implementation plan
 
 ### Phase 0 — before scaffolding
 
-1. Founder reviews/approves this BUILD_SPEC.
-2. Complete official-source research and resolve every conflict/unknown required for launch records.
+1. Record the founder's approval of this BUILD_SPEC with the worldwide passport-photo coverage update.
+2. Complete official-source research and resolve every conflict/unknown required for launch records; maintain the worldwide catalog and verify each country/category before enabling it.
 3. Complete the model quality/license spike and report exact artifacts, licenses, quality, and bandwidth.
 4. Verify DNS/custom-domain setup and complete trademark clearance; do not purchase a domain.
 5. Start/verify payment processor eligibility and KYC from Cameroon; choose webhook topology.
@@ -443,13 +449,13 @@ Founder decisions still needed:
 ### Phase 1 MVP — after approval
 
 - Scaffold the separate Next.js/Supabase/Netlify project.
-- Accounts, profiles, static spec pages, Passport Maker (only verified launch categories), Background Remover after model approval, image-to-PDF, PDF merge/split/compress, image compressor/converter, CV Maker, Cover Letter Maker, credits, Job-Search Pass payments, and SEO landing pages.
+- Accounts, profiles, static spec pages, Passport Maker with the worldwide country reference/catalog and crop enabled only for verified launch categories, Background Remover after model approval, image-to-PDF, PDF merge/split/compress, image compressor/converter, CV Maker, Cover Letter Maker, credits, Job-Search Pass payments, and SEO landing pages. USA/Canada are first research records, not a scope limit.
 - Ship `/admin/hosting` and the credit ledger.
 - Test the complete mobile upload → crop → preview → paid download journey.
 
 ### Phase 2
 
-- More country specs only after official research.
+- Continue worldwide country/category research and enable additional countries as their complete official specs are verified. UK, Schengen/EU, China, India, and Nigeria are priority research items, not the full scope.
 - PDF to Word/images/text, OCR, ATS checker, Seller Studio batch/mockups/listing packs.
 
 ### Phase 3
@@ -460,7 +466,7 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 
 ## 13. Acceptance tests
 
-- **Catalog correctness:** dependent country/category options match verified records; no cross-country category leakage; conflicted records cannot publish.
+- **Catalog correctness:** the worldwide country reference is complete; dependent country/category options match verified records; no cross-country category leakage; unverified countries cannot be cropped or exported; conflicted records cannot publish.
 - **Export correctness:** automated tests verify exact pixel dimensions, aspect ratio, format, file-size limit, colour space where specified, and print-sheet millimetre dimensions/crop marks.
 - **Unit handling:** tests explicitly cover the source's kB/MB wording and the selected byte conversion; no silent KB/KiB ambiguity.
 - **Compliance:** strict professional/original/unaltered records cannot enable background replacement or claim acceptance; every public spec page has source URL, checked date, and disclaimer.
@@ -480,13 +486,10 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 - Prioritize high-intent searches such as “DV lottery photo 600x600” and country/category-specific photo queries, while keeping claims within verified specs.
 - Scale only segments with acceptable CAC/LTV on ApplyKit's own data. Do not treat preview traffic as free hosting usage.
 
-## 15. Founder review checklist
+## 15. Founder decision and remaining gates
 
-Please review this draft and indicate approval or changes to:
+- **2026-12-28:** The founder approved this specification with the sole update that the Passport Photo crop tool covers **all countries worldwide**, not just the USA and Canada.
+- The owned `applykit.ymlux.shop` domain, route/data/payment/credit architecture, and conservative handling of strict photo categories and unresolved source conflicts are approved as documented.
+- Remaining Phase 0 execution gates are the model quality/license benchmark, payment/KYC, DNS/trademark checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit MVP approval.
 
-- the owned `applykit.ymlux.shop` domain decision;
-- the route/data/payment/credit architecture;
-- the conservative handling of strict photo categories and unresolved source conflicts;
-- the Phase 0 model, payment, domain, and hosting gates.
-
-This draft does not authorize MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change.
+This specification update does not itself authorize MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change.
