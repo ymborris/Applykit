@@ -8,10 +8,14 @@ Use these names in **Netlify → Site configuration → Environment variables**.
 # ApplyKit Supabase — browser-safe values
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+# Alternative legacy browser key; use instead of PUBLISHABLE_KEY if needed:
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
 # ApplyKit Supabase — server-only values for API routes and RPCs
 APPLYKIT_SUPABASE_URL=
 APPLYKIT_SERVICE_ROLE_KEY=
+# Alternative server-only key name; use one service-role variable:
+# SUPABASE_SERVICE_ROLE_KEY=
 
 # Canonical site origin used for payment return/cancel URLs
 NEXT_PUBLIC_SITE_URL=https://applykit.ymlux.shop
