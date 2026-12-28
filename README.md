@@ -4,11 +4,14 @@ A local-first ApplyKit MVP scaffold built with Next.js, React, and TypeScript. T
 
 ## Current status
 
-- Local-only implementation on `arena/cb5f7dbd-applykit`; **no deployment, production merge, payment provider, KYC application, hosting change, or MarketLift change**.
+- Local implementation on `arena/cb5f7dbd-applykit`; no production deployment or production merge.
 - Browser-local image conversion, resizing, compression, image-to-PDF, PDF merge, page extraction, PDF rewrite, and CV/cover-letter PDF export.
 - Worldwide ISO country selector. Passport categories remain disabled until their records are verified, complete, and explicitly launch-enabled; no unverified preset is published.
-- Supabase auth is optional through publishable environment variables. The connected Supabase account was inspected read-only; only MarketLift is visible and it has not been modified.
-- Background removal and production billing are intentionally disabled pending their Phase 0 gates.
+- A separate **ApplyKit** Supabase project was created in the founder’s existing organization on 2026-12-28. MarketLift was not modified. The initial schema, 249-country seed, and owner-role migrations are applied to ApplyKit only.
+- Optional Supabase auth uses a publishable key. This workspace has an ignored `.env.local`; no service-role key or credential is committed.
+- `/admin/hosting` is the private owner/admin control center. It includes platform shortcuts, admin catalog visibility, hosting snapshot entry, and owner-only role management. The first owner must be bootstrapped after the founder creates or signs in to an ApplyKit auth user.
+- Background removal and production billing remain disabled pending their Phase 0 gates. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
+- Netlify Deploy Previews are the intended test path from the Supabase amendment, but Netlify is not available as a connected connector or CLI in this sandbox. No Netlify preview was created and Vercel was not substituted.
 
 ## Run locally
 
@@ -23,7 +26,7 @@ Optional Supabase configuration:
 
 ```bash
 cp .env.example .env.local
-# Add only a project URL and publishable key; never a service-role key.
+# Add only the ApplyKit project URL and publishable key; never a service-role key.
 ```
 
 Without those variables, the app remains in local mode and its file tools work without an account.
@@ -38,4 +41,4 @@ npm run build
 
 ## Supabase
 
-See [`supabase/README.md`](supabase/README.md). The SQL migration is a draft and has not been applied to any project. Do not run it against MarketLift.
+See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project.

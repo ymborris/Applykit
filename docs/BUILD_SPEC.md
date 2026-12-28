@@ -8,9 +8,11 @@
 
 **Founder decision — 2026-12-28:** Approved this specification with one update: the Passport Photo crop tool must cover **all countries worldwide**, not only the USA and Canada. Official-source verification remains mandatory before any country/category export or public spec page.
 
-**Approval gate:** Spec approval does not waive the Phase 0 verification, model, payment, DNS/trademark, hosting, preview, or credit gates. The founder’s 2026-12-28 decision authorizes a **local-only Next.js MVP scaffold** on the current branch; production MVP approval, deployment, payments/KYC, hosting changes, MarketLift changes, and merging PR #1 remain separate gates.
+**Approval gate:** Spec approval does not waive the Phase 0 verification, model, payment, DNS/trademark, hosting, preview, or credit gates. The founder’s 2026-12-28 decision authorizes a **local-only Next.js MVP scaffold** on the current branch; production MVP approval, production deployment, payments/KYC, Netlify hosting changes, MarketLift changes, and merging PR #1 remain separate gates.
 
-**Implementation decision — 2026-12-28:** Finish the feasible Phase 0 work and start building the Next.js MVP locally on `arena/cb5f7dbd-applykit`. Do not deploy, enable payments or KYC, change hosting, modify MarketLift, or merge the pull request. The initial local scaffold includes browser-local image/PDF tools, a worldwide country reference with unverified passport categories disabled, optional Supabase auth configuration, and a local Supabase schema draft. No external ApplyKit project or production resource is created by the scaffold.
+**Implementation decision — 2026-12-28:** Finish the feasible Phase 0 work and start building the Next.js MVP locally on `arena/cb5f7dbd-applykit`. The initial scaffold includes browser-local image/PDF tools, a worldwide country reference with unverified passport categories disabled, optional Supabase auth configuration, and a local Supabase schema draft. No external ApplyKit project or production resource was created by that initial scaffold.
+
+**Supabase amendment — 2026-12-28:** The founder subsequently authorized a separate ApplyKit Free project in the same Supabase login and existing organization as MarketLift, without creating another account or organization for quota. The ApplyKit project was created in `us-west-2`; the initial schema, country seed, and owner-role migrations were applied from Git to ApplyKit only. The owner/admin control center was added with owner-only role management. Netlify Deploy Previews are the intended test path, but Netlify is unavailable in the current sandbox, so no preview was created and Vercel was not substituted. No production deployment, payments/KYC, MarketLift change, or PR merge is authorized by this amendment.
 
 ## 1. Source of truth and scope
 
@@ -366,6 +368,7 @@ Application tracker and Seller Studio records are added in their later phases.
 - Payment webhooks verify the provider signature, use provider event IDs/idempotency keys, and process each event once.
 - A download reserves/consumes credits atomically; failed or cancelled downloads are reversed with explicit ledger entries. Refunds also create explicit entries rather than editing history.
 - `credit_snapshots` and admin configuration are admin read/write only. Public visitors never see the admin dashboard.
+- `admins.role = 'owner'` is the highest privilege. Only the owner can grant or change admin roles; admins can read admin rows but cannot manage roles. Owner test access does not bypass official-source launch rules, model approval, production payments, deployment credits, or production MVP approval.
 - The worldwide `countries` reference is publicly readable; catalog writes are admin-only. Static spec data may be public only when verified and launch-enabled. Draft/conflict records are not exposed through a public API.
 
 ## 8. Payments, credits, and preview monetization
@@ -452,7 +455,7 @@ The dashboard is admin-only, mobile-friendly, and shows:
 - threshold guidance and a clear “last updated by/date” label;
 - a warning that Netlify team actuals cannot provide exact per-site splits.
 
-The MVP uses identical manual monthly snapshots in each site's separate Supabase project. Because that can diverge, Phase 0 must record a founder decision on a single shared snapshot source versus accepting manual duplication. Do not fake per-site precision or automatically sync without approval.
+The MVP uses identical manual monthly snapshots in each site's separate Supabase project. Because that can diverge, Phase 0 must record a founder decision on a single shared snapshot source versus accepting manual duplication. Do not fake per-site precision or automatically sync without approval. The implemented ApplyKit control center currently provides manual snapshot entry and admin data views; live Netlify actuals, reset countdown, and estimator require Netlify access and remain pending.
 
 ### 9.3 Deploy discipline
 
@@ -463,6 +466,17 @@ The MVP uses identical manual monthly snapshots in each site's separate Supabase
 - Never push directly to `main`, and never merge to `main` just to test. Branch → PR → preview test/approval → one merge → confirm production.
 - ApplyKit's internal cap is three production deploys/month unless the founder approves more.
 - A genuine outage/security fix may be expedited only after stating the credit cost when possible.
+
+### 9.4 Supabase organization and Free-tier constraints
+
+- Use the same Supabase login and the same existing organization as MarketLift. Create only a separate ApplyKit project inside that organization. The ApplyKit project was created on 2026-12-28 in `us-west-2` as the second active Free project; paused projects do not count.
+- Do not create a second Supabase account or organization for extra free quota. The two-active-Free-project entitlement is counted across all organizations where the founder is Owner/Admin.
+- There are no Supabase deploy credits. The branch → PR → merge workflow is unchanged and free. Do not rely on Supabase preview branches on Free because branch usage is billed per hour; test through Netlify Deploy Previews with the ApplyKit project marked as test data, and apply migrations from Git.
+- Watch organization-pooled quotas: two active Free projects, **5 GB egress/month shared across both projects**, and **500 MB database per project**. Check organization usage monthly.
+- ApplyKit stores only auth/profile, credit-ledger, and admin snapshot data. Never store user photos in Supabase; photos are processed locally in the browser.
+- Free projects can pause after approximately one week of inactivity. Restore ApplyKit before testing or launch.
+- Plans cannot be mixed within one organization. If ApplyKit alone ever needs paid features, evaluate transferring its project to a separate organization instead of upgrading the whole organization, which would also bill MarketLift. This paid-feature option does not authorize another organization for free quota.
+- **Current status:** ApplyKit project ref `gfvehtbijnxaosbyplqr` is active in the existing organization. The initial schema, 249-country seed, and owner-role migrations are applied to ApplyKit only. Netlify is unavailable as a connected connector or CLI in the current sandbox, so no Netlify Deploy Preview has been created.
 
 ## 10. Background-removal model spike
 
@@ -512,6 +526,7 @@ Include runtime/WASM bytes and cache behavior in the estimate, not just the mode
 | --- | --- |
 | Detailed BUILD_SPEC | Approved with the worldwide passport-photo coverage update; Phase 0 execution gates remain |
 | Local MVP scaffold | Authorized on 2026-12-28 for the current branch only; Next.js image/PDF/CV tools and local catalog safeguards are implemented, with no deployment or production billing |
+| Supabase project/admin | Separate ApplyKit Free project created in the existing organization; three Git migrations applied; owner bootstrap awaits an ApplyKit auth user; Netlify preview unavailable in this sandbox |
 | Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
 | Official photo specs | US/Canada research plus UK, Schengen/EU, China, India, and Nigeria observations recorded above; every additional country/category still needs complete official verification and conflict resolution before it can be launch-enabled |
 | Model quality/license spike | License screen and GitHub artifact metadata documented; artifact download/quality benchmark and final model decision pending |
@@ -543,7 +558,7 @@ The architecture, owned domain, and worldwide passport-photo scope are approved.
 
 ### Phase 1 MVP — after approval
 
-- Scaffold the separate Next.js/Supabase/Netlify project. The local Next.js scaffold is authorized; any separate hosted project, production Supabase project, or Netlify deploy still requires its own approval.
+- Scaffold the separate Next.js/Supabase/Netlify project. The local Next.js scaffold and separate ApplyKit Supabase project are authorized; any Netlify hosted project or deploy still requires its own approval.
 - Accounts, profiles, static spec pages, Passport Maker with the worldwide country reference/catalog and crop enabled only for verified launch categories, Background Remover after model approval, image-to-PDF, PDF merge/split/compress, image compressor/converter, CV Maker, Cover Letter Maker, credits, Job-Search Pass payments, and SEO landing pages. USA/Canada are first research records, not a scope limit.
 - Ship `/admin/hosting` and the credit ledger.
 - Test the complete mobile upload → crop → preview → paid download journey.
@@ -585,6 +600,6 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 
 - **2026-12-28:** The founder approved this specification with the sole update that the Passport Photo crop tool covers **all countries worldwide**, not just the USA and Canada.
 - The owned `applykit.ymlux.shop` domain, route/data/payment/credit architecture, and conservative handling of strict photo categories and unresolved source conflicts are approved as documented.
-- Remaining Phase 0 execution gates are official-source conflict resolution, the model quality/license benchmark, payment/KYC, DNS/trademark checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit MVP approval.
+- Remaining Phase 0 execution gates are official-source conflict resolution, the model quality/license benchmark, payment/KYC, DNS/trademark checks, Supabase owner bootstrap and Netlify preview/quota checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit production MVP approval.
 
-This specification update does not itself authorize production MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change. The separate 2026-12-28 decision authorizes only the local Next.js scaffold described above.
+This specification update does not itself authorize production MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change. The separate 2026-12-28 decisions authorize only the local Next.js scaffold and the separate ApplyKit Supabase project described above.

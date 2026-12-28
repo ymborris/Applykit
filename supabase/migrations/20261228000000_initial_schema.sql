@@ -1,6 +1,6 @@
--- ApplyKit local schema draft — NOT APPLIED to any project by this repository change.
--- Apply only to a separate ApplyKit Supabase project after the founder approves it.
--- Do not run this migration against MarketLift.
+-- ApplyKit schema migration for the separate ApplyKit Supabase project.
+-- Approved for the ApplyKit project created in the founder's existing organization.
+-- Do not run this migration against MarketLift or any other project.
 
 create extension if not exists pgcrypto;
 
