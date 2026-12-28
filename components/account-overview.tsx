@@ -107,14 +107,14 @@ export function AccountOverview() {
         <div className="grid-2 account-records">
           <div>
             <h3>Purchase history</h3>
-            {data.purchases.length ? <div className="table-wrap"><table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>{data.purchases.map((purchase) => <tr key={purchase.id}><td>{purchase.sku ?? 'ApplyKit purchase'}</td><td>{Number(purchase.amount).toFixed(2)} {purchase.currency.toUpperCase()}</td><td>{purchase.status}</td><td>{formatDate(purchase.created_at)}</td></tr>)}</tbody></table></div> : <p className="small muted">No purchases yet. Checkout is not enabled in this local build.</p>}
+            {data.purchases.length ? <div className="table-wrap"><table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>{data.purchases.map((purchase) => <tr key={purchase.id}><td>{purchase.sku ?? 'ApplyKit purchase'}</td><td>{Number(purchase.amount).toFixed(2)} {purchase.currency.toUpperCase()}</td><td>{purchase.status}</td><td>{formatDate(purchase.created_at)}</td></tr>)}</tbody></table></div> : <p className="small muted">No purchases yet. Visit Billing to manage purchases or start sandbox checkout.</p>}
           </div>
           <div>
             <h3>Entitlements</h3>
             {data.entitlements.length ? <ul className="file-list">{data.entitlements.map((entitlement) => <li key={entitlement.id}><span>{entitlement.product_pass_type}</span><span>{entitlement.status}{entitlement.ends_at ? ` · ends ${formatDate(entitlement.ends_at)}` : ''}</span></li>)}</ul> : <p className="small muted">No passes or subscriptions yet.</p>}
           </div>
         </div>
-        <p className="small muted">These records are read-only here. Checkout, refunds, and subscription changes require the separately approved payment path.</p>
+        <p className="small muted">This overview is read-only. Use Billing & credits to manage sandbox purchases, refunds, and subscriptions; live provider actions remain separately gated.</p>
       </> : null}
     </section>
   );

@@ -14,7 +14,9 @@
 
 **Supabase amendment — 2026-12-28:** The founder subsequently authorized a separate ApplyKit Free project in the same Supabase login and existing organization as MarketLift, without creating another account or organization for quota. The ApplyKit project was created in `us-west-2`; the initial schema, country seed, and owner-role migrations were applied from Git to ApplyKit only. The owner/admin control center was added with owner-only role management. Netlify Deploy Previews are the intended test path, but Netlify is unavailable in the current sandbox, so no preview was created and Vercel was not substituted. No production deployment, payments/KYC, MarketLift change, or PR merge is authorized by this amendment.
 
-**Account/auth amendment — 2026-12-28:** The founder requested self-service visitor accounts like MarketLift, including email/password signup for the founder and visitors and purchase/entitlement management. Google signup was subsequently deferred by the founder and is not part of the current MVP. The `/admin` backend supports founder email/password registration and sign-in; a private confirmed-email trigger assigns owner access only to the configured founder email. The local UI also supports passwordless email links and RLS-scoped account purchase/entitlement views. No password is generated or stored in Git, and the trigger never inserts directly into `auth.users`. Production email delivery and payments/KYC remain separate gates. This request does not enable production deployment, hosting/DNS changes, MarketLift changes, or a PR merge.
+**Account/auth amendment — 2026-12-28:** The founder requested self-service visitor accounts like MarketLift, including email/password signup for the founder and visitors and purchase/entitlement management. Google signup was subsequently deferred by the founder and is not part of the current MVP. The `/admin` backend supports founder email/password registration and sign-in; a private confirmed-email trigger assigns owner access only to the configured founder email. The local UI also supports passwordless email links and RLS-scoped account purchase/entitlement views. No password is generated or stored in Git, and the trigger never inserts directly into `auth.users`. Production email delivery and live payments/KYC remain separate gates. This request does not enable production deployment, hosting/DNS changes, MarketLift changes, or a PR merge.
+
+**Sandbox payment amendment — 2026-12-28:** The founder requested payments and purchase management for the local MVP, including sandbox checkout, purchase history, credit fulfillment, subscriptions, cancellation, and refunds. The implementation is provider-agnostic and uses zero-price sandbox products only: it does not collect card data, make real charges, submit KYC, or enable a live provider. Live provider checkout, production deployment, hosting/DNS changes, MarketLift changes, and PR #1 merge remain separately gated. The payment migration is applied to ApplyKit only; no real founder registration/login or owner assignment has been performed by this work.
 
 ## 1. Source of truth and scope
 
@@ -353,9 +355,11 @@ The following require separate records and source review. They must not be copie
 | `photo_spec_sources` | Source observations, checked dates, excerpts, and conflict history |
 | `credit_balances` | One row per user, current integer credit balance, updated timestamp |
 | `credit_ledger` | Immutable entries: user ID, delta, resulting balance, entry type, reference type/ID, idempotency key, created timestamp |
-| `credit_products` | Product SKU, credit quantity, price/currency, active flag, provider price ID |
-| `purchases` | Provider/customer/reference IDs, SKU, amount/currency, status, idempotency key; no card data |
-| `entitlements` | User ID, product/pass type, start/end dates where applicable, status; pass expiry never expires ordinary credits |
+| `credit_products` | Product SKU, credit quantity, price/currency, active/sandbox flags, product type, pass type, interval, and provider price ID |
+| `purchases` | Provider/customer/reference IDs, SKU, amount/currency, status, idempotency key, checkout session, and fulfillment timestamps; no card data |
+| `payment_events` | Provider-scoped unique event ID, safe audit metadata, purchase/subscription reference; raw webhook bodies and card data are never stored |
+| `subscriptions` | User/purchase link, provider subscription ID, pass type, status, period, and cancel-at-period-end state |
+| `entitlements` | User ID, product/pass type, start/end dates where applicable, purchase link, and status; pass expiry never expires ordinary credits |
 | `downloads` | User ID, spec/tool, preview/full status, credit reservation/consumption reference, timestamps |
 | `credit_snapshots` | Admin-entered hosting actuals and estimates, period, notes, entered-by, created timestamp |
 | `admins` | Admin user IDs/roles; RLS-only administration, not a public role claim supplied by the client |
@@ -364,10 +368,10 @@ Application tracker and Seller Studio records are added in their later phases.
 
 ### 7.2 RLS and mutation rules
 
-- Users can read/update only their own profile and read their own balances, ledger, purchases, entitlements, and downloads.
+- Users can read/update only their own profile and read their own balances, ledger, purchases, entitlements, subscriptions, and downloads. Payment events are service-role-only audit records.
 - Users cannot directly insert, update, or delete ledger entries or arbitrarily increase balances.
 - Balance changes occur in one database transaction through a trusted server/webhook path using the service role. The client never supplies a trusted balance delta.
-- Payment webhooks verify the provider signature, use provider event IDs/idempotency keys, and process each event once.
+- The generic payment webhook verifies a raw-body HMAC signature, uses provider event IDs/idempotency keys, and processes each event once. Sandbox actions use the same trusted SQL functions with stable test event IDs; browsers cannot execute fulfillment functions or supply trusted balance deltas.
 - A download reserves/consumes credits atomically; failed or cancelled downloads are reversed with explicit ledger entries. Refunds also create explicit entries rather than editing history.
 - `credit_snapshots` and admin configuration are admin read/write only. Public visitors never see the admin dashboard.
 - `admins.role = 'owner'` is the highest privilege. Only the owner can grant or change admin roles; admins can read admin rows but cannot manage roles. Owner test access does not bypass official-source launch rules, model approval, production payments, deployment credits, or production MVP approval.
@@ -401,7 +405,7 @@ Application tracker and Seller Studio records are added in their later phases.
 - **Lemon Squeezy research (last checked 2026-12-28):** the official page says new sign-ups are closed and existing businesses stop processing transactions on 31 March 2027. Its supported-countries page lists bank-payout countries and does not list Cameroon; it says PayPal payouts are supported in 200+ countries/regions and instructs users not listed by PayPal or the bank-payout list not to use the service. It is not a new-signup option for this launch, and no migration is authorized.
   - https://www.lemonsqueezy.com/
   - https://docs.lemonsqueezy.com/help/getting-started/supported-countries
-- **Decision status:** provider research is recorded, but no payment account, production checkout, KYC submission, or PayPal fallback has been created or approved. Start approval/KYC only through the founder-approved path and verify actual eligibility, supported countries, payout method, tax handling, and webhook capabilities.
+- **Decision status:** provider research is recorded, but no payment account, production checkout, KYC submission, or PayPal fallback has been created or approved. The local `/billing` sandbox path is implemented for zero-price testing and purchase management; it is not a live processor integration. Start approval/KYC only through the separately approved founder path and verify actual eligibility, supported countries, payout method, tax handling, and webhook capabilities.
 - Decide whether a PayPal fallback is needed. Never store card data in ApplyKit or Supabase.
 - The processor decision determines whether the tiny stateless webhook is a Next.js/Netlify route or a Supabase function. Choose the cheapest simplest option after approval; no server-side image/PDF processing is allowed.
 
@@ -478,7 +482,7 @@ The MVP uses identical manual monthly snapshots in each site's separate Supabase
 - ApplyKit stores only auth/profile, credit-ledger, and admin snapshot data. Never store user photos in Supabase; photos are processed locally in the browser.
 - Free projects can pause after approximately one week of inactivity. Restore ApplyKit before testing or launch.
 - Plans cannot be mixed within one organization. If ApplyKit alone ever needs paid features, evaluate transferring its project to a separate organization instead of upgrading the whole organization, which would also bill MarketLift. This paid-feature option does not authorize another organization for free quota.
-- **Current status:** ApplyKit project ref `gfvehtbijnxaosbyplqr` is active in the existing organization. The initial schema, 249-country seed, and owner-role migrations are applied to ApplyKit only. Netlify is unavailable as a connected connector or CLI in the current sandbox, so no Netlify Deploy Preview has been created.
+- **Current status:** ApplyKit project ref `gfvehtbijnxaosbyplqr` is active in the existing organization. The initial schema, 249-country seed, owner-role/founder-owner migrations, and payment-management migration are applied to ApplyKit only. Netlify is unavailable as a connected connector or CLI in the current sandbox, so no Netlify Deploy Preview has been created.
 
 ## 10. Background-removal model spike
 

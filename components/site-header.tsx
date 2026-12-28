@@ -5,6 +5,7 @@ const links = [
   { href: '/image-to-pdf', label: 'PDF Tools' },
   { href: '/image/converter', label: 'Image Tools' },
   { href: '/cv-maker', label: 'CV & Letters' },
+  { href: '/billing', label: 'Billing' },
 ];
 
 export function SiteHeader() {

@@ -40,7 +40,7 @@ const features = [
   { href: '/image/resize', label: 'Image Resize', note: 'Explicit pixel dimensions' },
   { href: '/image/compressor', label: 'Image Compressor', note: 'Quality and target size' },
   { href: '/background-remover', label: 'Background Remover', note: 'Model gate remains' },
-  { href: '/billing', label: 'Billing', note: 'Payment gate remains' },
+  { href: '/billing', label: 'Billing', note: 'Sandbox billing & purchases' },
   { href: '/dashboard', label: 'Dashboard', note: 'Account tool shortcuts' },
   { href: '/account', label: 'Account', note: 'Auth and local profile' },
 ];

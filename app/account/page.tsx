@@ -23,7 +23,7 @@ export default function AccountPage() {
             <Link className="button button-secondary" href="/admin">Admin sign in / control center</Link>
           </div>
           <div className="divider" />
-          <p className="small muted">CV and cover-letter details remain browser-local unless you explicitly save them. Checkout and payment processing are not enabled in this local build; the account overview below only shows real records returned by ApplyKit’s RLS-protected tables.</p>
+          <p className="small muted">CV and cover-letter details remain browser-local unless you explicitly save them. Live checkout and payment processing are not enabled; sandbox testing is available on the Billing page when the server payment configuration is present. The account overview below only shows real records returned by ApplyKit’s RLS-protected tables.</p>
         </section>
       </div>
       <AccountOverview />
