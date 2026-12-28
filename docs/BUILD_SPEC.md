@@ -1,0 +1,492 @@
+# ApplyKit — BUILD_SPEC
+
+**Document status:** Phase 0 draft for founder approval
+
+**Last updated:** 2026-12-28
+
+**Domain decision:** `applykit.ymlux.shop` — the founder confirmed that this domain is already owned. No domain purchase is required.
+
+**Approval gate:** This document authorizes review and Phase 0 research only. MVP scaffolding and production deployment require separate founder approval, as required by the project brief.
+
+## 1. Source of truth and scope
+
+This specification expands the founder's ApplyKit brief, Hosting Amendment 1, Admin Credit Dashboard Amendment 2, and the branch/preview workflow. The founder's brief remains the product source of truth; official government sources control photo requirements.
+
+- Build one ApplyKit platform with one account, one shared entitlement/credit balance, and multiple tool suites.
+- Do not modify MarketLift. ApplyKit has its own repository, Netlify site, and Supabase project.
+- Use Next.js, Supabase Auth, and Netlify patterns, subject to the hosting budget rules below.
+- Core image/PDF processing runs in the browser. Files must not be uploaded for processing.
+- No AI title/description generator in the core product and no per-use server AI/API cost for core tools.
+- No RMBG-2.0 weights or other non-commercially licensed model weights in the commercial MVP.
+- No unlicensed stock media in Seller Studio mockups.
+- The initial public photo-spec catalog must contain only records with complete official-source verification. Draft, conflicting, and unknown records remain private or reference-only.
+
+## 2. Brand, domain, and launch positioning
+
+- Public brand: **ApplyKit**.
+- Tagline direction: **CV Maker, Passport Photo Maker & PDF Tools**.
+- Canonical launch URL: `https://applykit.ymlux.shop`.
+- The earlier phased plan to buy `applykit.com` or a fallback domain is superseded by the founder's decision to use the already-owned `applykit.ymlux.shop` domain. Do not purchase another domain for the initial launch.
+- Ownership is a founder-confirmed decision, not an independently verified DNS/registrar result. DNS and Netlify custom-domain configuration must be checked during deployment setup.
+- A trademark/brand clearance check is still a public-launch gate; owning a domain does not establish trademark clearance.
+- SEO keywords belong in descriptive page titles, URLs, and content. The brand name is not a keyword substitute.
+
+### Canonical URL examples
+
+- `/passport-photo-maker/us-green-card-lottery`
+- `/passport-photo-maker/us-nonimmigrant-visa`
+- `/passport-photo-maker/canada-visitor-visa`
+- `/cv-maker`
+- `/image-to-pdf`
+
+## 3. Platform shape and routes
+
+### 3.1 Route plan
+
+Public tool and specification pages are statically generated where possible. The interactive tool is a client-side application; there is no per-visit server rendering for public pages.
+
+| Route | Purpose | Phase |
+| --- | --- | --- |
+| `/` | Platform home and suite navigation | 1 |
+| `/passport-photo-maker` | Country/category selector and browser-local editor | 1 |
+| `/passport-photo-maker/[specSlug]` | Static SEO page and entry point for one verified spec | 1 |
+| `/cv-maker` | CV editor using the saved profile | 1 |
+| `/cover-letter-maker` | Cover letter using the same saved profile | 1 |
+| `/application-bundle` | CV, cover letter, and permitted photos in one ZIP | 1 |
+| `/background-remover` | General on-device background removal | 1 |
+| `/image-to-pdf` | One or more images to PDF | 1 |
+| `/pdf/merge` | Merge PDFs | 1 |
+| `/pdf/split` | Split PDFs | 1 |
+| `/pdf/compress` | Compress PDFs | 1 |
+| `/image/compressor` | Image compression by target size or quality | 1 |
+| `/image/converter` | JPG/PNG/WebP/AVIF conversion | 1 |
+| `/image/resize` | Batch resize/crop with explicit presets | 1 |
+| `/account` | Account and profile preferences | 1 |
+| `/dashboard` | Saved documents, downloads, and entitlements | 1 |
+| `/billing` | Credit purchases and payment history | 1 |
+| `/admin/hosting` | Admin-only Netlify credit dashboard | 1 |
+| `/pdf/word`, `/pdf/images`, `/pdf/text`, `/pdf/ocr` | Additional PDF utilities | 2 |
+| `/ats-checker` | Text-only job-ad/CV matching | 2 |
+| `/application-tracker` | Saved jobs and status pipeline | 3 |
+| `/seller/studio` | Batch removal, licensed mockups, listing packs, and Brand Kit | 2 |
+| `/pdf/protect`, `/pdf/sign` | Protection and signing | 3 |
+
+A spec page is not public merely because a row exists in the database. Its `verification_status` must be `verified`, its required fields must be complete, and its `launch_enabled` flag must be true.
+
+### 3.2 Product suites
+
+- **Suite A — Job Hunt:** CV, cover letter, passport/ID photo maker, application bundle; ATS checker and application tracker later.
+- **Suite B — PDF Suite:** image-to-PDF, merge, split, compress first; conversion, text, and OCR later; protect/sign later.
+- **Suite C — Image Suite:** background remover, compressor, converter, and batch resize/crop.
+- **Suite D — Seller Studio:** later, with batch ZIP processing, own/licensed mockup scenes, exact listing-image exports, and Brand Kit. No AI title generator.
+
+## 4. Photo specification database
+
+### 4.1 Required record structure
+
+Each `photo_specs` record must support the following fields. A missing value is `unknown`, never a guessed value.
+
+| Field | Representation / rule |
+| --- | --- |
+| `slug`, `country_code`, `category`, `category_label` | Stable unique identifiers and user-facing labels |
+| `document_channel` | `digital_upload`, `paper_print`, or an explicitly named combined workflow |
+| `verification_status` | `draft`, `verified`, `conflict`, or `retired` |
+| `launch_enabled` | Boolean; false until all launch gates pass |
+| `print_width_mm`, `print_height_mm` | Exact value or an explicitly labelled minimum/maximum range |
+| `print_width_in`, `print_height_in` | Source-consistent inch values |
+| `digital_min_width_px`, `digital_min_height_px` | Minimum dimensions, where applicable |
+| `digital_max_width_px`, `digital_max_height_px` | Maximum dimensions, where applicable |
+| `digital_exact_width_px`, `digital_exact_height_px` | Exact dimensions, where applicable |
+| `allowed_formats` | Source-backed list; do not infer PNG/JPEG support |
+| `max_file_size`, `file_size_unit` | Source value and unit wording; byte conversion must be explicit |
+| `dpi` | Required DPI, scan DPI, or `unknown` |
+| `head_size` | Millimetres and/or percentage, with chin/crown definition |
+| `eye_line` | Position and measurement direction, where specified |
+| `background_colour` | Required colour or allowed colour range |
+| `copies_required` | Digital and printed quantities, including interview requirements |
+| `recency_limit` | Maximum age and current-appearance rule |
+| `glasses_rules`, `head_covering_rules` | Source-backed rules and exceptions |
+| `print_paper_rules` | Paper/printing/professional-print requirements |
+| `professional_photographer_required` | Boolean or `unknown` |
+| `original_unaltered_required` | Boolean or `unknown` |
+| `diy_photo_permitted` | `true`, `false`, or `unknown` |
+| `background_replacement_permitted` | `true`, `false`, or `unknown` |
+| `allowed_operations` | Explicit crop/resize/background/edit permissions; unknown operations are disabled |
+| `official_source_url` | Canonical official source URL |
+| `source_title`, `source_modified_date` | Source metadata when published |
+| `last_verified_date` | Date the source was checked, currently 2026-12-28 for the research below |
+| `conflicts` | Structured list of conflicting source statements and resolution owner |
+| `disclaimer` | Required no-guarantee/official-discretion notice |
+
+A separate `photo_spec_sources` table should retain one row per source observation: spec ID, URL, source title, source modified date, checked date, exact relevant excerpt or structured observation, and conflict notes. Do not overwrite an older source observation without retaining its audit history.
+
+### 4.2 Verification and operation rules
+
+1. Use official government or official program sources only. Do not use memory, photo-tool vendors, blogs, or search snippets as the final authority.
+2. Record the URL and last-checked date on every spec page. Recheck the source before launch and whenever a source changes.
+3. If sources conflict, set `verification_status = conflict`, show the conflict to the founder, and do not guess. A public page cannot use a conflicted field as a hard requirement.
+4. `diy_photo_permitted` does not imply that every edit is allowed. Cropping, resizing, background replacement, retouching, filters, and AI editing are separate operations.
+5. `background_replacement_permitted = unknown` means the background-removal/replacement control is disabled for that spec. The general Background Remover remains available separately.
+6. If professional/original/unaltered requirements make a DIY editor unsuitable, use `reference_only`: show the official requirements and a specification sheet/reference, but do not label an edited output as compliant or sell it as an accepted photo. The founder must approve any reference-download behavior.
+7. Every spec page displays: “ApplyKit helps with sizing and formatting. It does not guarantee acceptance. The issuing authority makes the final decision. Check the official requirements before submitting.”
+8. Country and category dropdowns are derived from the same verified catalog. Canada must never offer Green Card Lottery, and the USA must never offer Permanent Residence Card.
+
+### 4.3 Official-source research register
+
+The following are research findings, not a claim that every record is ready for public launch. The “last checked” dates below are the date this research was performed.
+
+#### US-01 — `us-nonimmigrant-visa` — DS-160/DS-1648 digital upload
+
+- **Country/category:** USA / nonimmigrant visa, online DS-160 or DS-1648.
+- **Digital:** square image, minimum 600×600 px and maximum 1200×1200 px; JPEG; 24-bit colour in sRGB; file size less than or equal to 240 kB; compression ratio less than or equal to 20:1. The source uses “kB”; the implementation must record the byte/unit convention rather than silently guessing it.
+- **Print/scanned route:** 2×2 inches (51×51 mm); an existing photo scanned at 300 pixels per inch (12 pixels per millimetre).
+- **Composition:** digital head height 50–69% of image height, including hair to chin; eye height 56–69% measured from the bottom.
+- **Background/recency:** plain white or off-white; colour; taken within six months and reflecting current appearance.
+- **Copies:** one digital upload for the online form; some embassies/consulates require one printed photo, so the post's instructions must be checked.
+- **Glasses/head covering:** general visa guidance says eyeglasses are not allowed except rare documented medical circumstances; religious/medical head-covering exceptions are described on the official page.
+- **DIY/alteration:** self-taken photos are allowed, but photos must not be digitally enhanced or altered to change appearance. The State Department describes its tool as crop/resize only. Background replacement is not explicitly verified here and must remain disabled until researched.
+- **Conflict:** the general photo-requirements page gives a printed head range of 22–35 mm, while the composition template gives 25–35 mm. Do not use a printed head-size gauge until this is resolved. The digital percentage rule is consistent across the checked pages.
+- **Sources, last checked 2026-12-28:**
+  - https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos.html
+  - https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/digital-image-requirements.html
+  - https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/photo-composition-template.html
+
+#### US-02 — `us-immigrant-visa` — DS-260 interview print route
+
+- **Country/category:** USA / immigrant visa using Form DS-260.
+- **Print:** 2×2 inches (51×51 mm), on photo-quality paper.
+- **Copies:** two identical printed photos at the immigrant visa interview.
+- **Other fields:** the general visa composition, background, recency, glasses, and head-covering rules apply as described on the official photo page. A digital-upload specification is not established by this research and must not be inferred.
+- **DIY/alteration:** self-taken photos are allowed, but no digital enhancement or alteration to change appearance. Background replacement remains unverified/disabled.
+- **Launch state:** reference/print research only until the complete record and channel are approved.
+- **Source, last checked 2026-12-28:** https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos.html
+
+#### US-03 — `us-green-card-lottery` — Diversity Visa digital entry
+
+- **Country/category:** USA / Diversity Visa (DV) program digital entry. This is not Canada PR and must remain a separate category.
+- **Digital:** exactly 600×600 px, square, JPEG, less than or equal to 240 kB. The general digital-image page also states compression ratio less than or equal to 20:1.
+- **Scanned route:** 2×2 inches (51×51 mm) scanned at 300 pixels per inch (12 pixels per millimetre).
+- **Composition:** head 50–69% of image height; eye height 56–69% from the bottom; colour; plain white or off-white background; taken within six months.
+- **Copies:** one digital image for entry; DV selectees bring two identical printed 2×2-inch photos to the interview.
+- **DIY/alteration:** self-taken photos are allowed; manipulated photos are not. The official crop tool supports cropping/resizing only. Background replacement is not explicitly verified and remains disabled.
+- **Annual-cycle gate:** the checked DV-2026 instructions are historical for the current date. Recheck the instructions for the active DV entry cycle before launch; do not hardcode DV-2026 dates or eligibility.
+- **Sources, last checked 2026-12-28:**
+  - https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos.html
+  - https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos/digital-image-requirements.html
+  - Historical annual reference only: https://travel.state.gov/content/dam/visas/Diversity-Visa/DV-Instructions-Translations/DV-2026-Instructions-Translations/DV%202026%20Plain%20Language%20Instructions%20and%20FAQs.pdf
+
+#### CA-01 — `canada-permanent-residence-digital` — PR portal digital photo
+
+- **Country/category:** Canada / Permanent Residence or PR Card, Permanent Residence Portal digital upload.
+- **Digital dimensions:** between 715×1000 and 2000×2800 pixels; file size 4 MB or less.
+- **Format conflict:** the current page's “Format and size” section says `.jpeg` or `.jpg`, while another section on the same page and the official PDF mention JPEG or PNG. Keep the record in `conflict` for format until resolved; do not silently promise PNG.
+- **Copies/recency:** one digital photo; taken no more than 12 months before applying and reflecting current appearance.
+- **Background/quality:** plain, untextured white; colour or black and white; clear, sharp, uniformly lit, natural skin tones, no shadows/glare/flash reflections.
+- **Professional/originality:** the page says to go to a commercial photographer or studio. It requires an original photo not taken from an existing photo or altered in any way. It describes cropping/background changes as alterations while also describing portal positioning/cropping; this must be clarified rather than interpreted as blanket permission to edit.
+- **DIY/background replacement:** conservative launch policy is `false` for a compliant DIY edited export and background replacement. At most, offer an explicitly labelled reference/specification sheet after founder approval; never promise acceptance.
+- **Sources, last checked 2026-12-28:**
+  - https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/photos.html (page date modified 2026-03-26)
+  - https://www.canada.ca/content/dam/ircc/migration/ircc/english/information/applications/guides/pdf/5445eb-e.pdf
+
+#### CA-02 — `canada-permanent-residence-paper` — PR paper application
+
+- **Country/category:** Canada / Permanent Residence or PR Card, paper application.
+- **Print:** 50×70 mm (2×2¾ inches); head chin-to-crown 31–36 mm, excluding hair.
+- **Copies/recency:** two identical photos; taken within 12 months.
+- **Background/quality:** plain untextured white; colour or black and white; clear, sharp, uniformly lit, natural skin tones.
+- **Professional/printing:** commercial photographer; professionally printed on plain, high-quality photo paper. Home printing on heavyweight paper is not accepted.
+- **Originality/back:** original and unaltered. The back of one photo must include name, date of birth, studio name/complete address, and date taken; stick-on labels are not accepted.
+- **DIY/background replacement:** `false`; reference only. Do not offer a self-service “compliant” edited export.
+- **Source, last checked 2026-12-28:** https://www.canada.ca/en/immigration-refugees-citizenship/services/permanent-residents/card/photos.html
+
+#### CA-03 — `canada-visitor-visa` — Temporary Resident Visa paper route
+
+- **Country/category:** Canada / Temporary Resident Visa application photograph specifications. Do not automatically extend this record to every study/work-permit category.
+- **Print:** the official page says the frame size must be **at least** 35×45 mm (1⅜×1¾ inches), not exactly 35×45 mm. Head chin-to-crown 31–36 mm.
+- **Copies/recency:** two identical photographs, taken within six months; black and white or colour.
+- **Background/paper:** plain white or light-coloured background; quality photographic paper. Digital photographs must not be altered in any way.
+- **Glasses/head covering:** non-tinted prescription glasses are allowed when eyes are clearly visible and frames do not cover them; sunglasses are not acceptable. Religious head coverings must not obscure full facial features.
+- **Digital dimensions/DPI:** not stated on this page; mark unknown rather than copying another Canadian category's values.
+- **DIY/background replacement:** not established by this research; keep unknown/disabled pending category-specific verification.
+- **Freshness flag:** the official page was checked on 2026-12-28 but displays `Date modified: 2011-04-26`. Reverify against the active application guide before implementation.
+- **Source, last checked 2026-12-28:** https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/temporary-resident-visa-application-photograph-specifications.html
+
+### 4.4 Categories deliberately not launched from the visa records
+
+The following require separate records and source review. They must not be copied from visa or PR records:
+
+- **USA passport:** official passport guidance is separate and currently emphasizes original, unedited photos and prohibits filters/digital changes/AI for the relevant passport workflow. Online renewal has separate digital requirements. Research URL: https://travel.state.gov/en/passports/apply/help/photos.html
+- **Canada passport:** official passport guidance is separate from PR and visitor visa. It includes commercial/professional/unaltered requirements and different online-renewal digital rules. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/photos.html
+- **Canada International Experience Canada work permit:** the official IEC page has its own digital-photo requirements, including at least 35×45 mm and at least 420×540 pixels, JPEG/JPEG2000, and a 60–240 kB ideal range. Do not merge it with the visitor-visa record. Research URL: https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/iec/apply-work-permit.html
+- **UK, Schengen/EU, China, India, Nigeria:** no public spec pages until each country/category has been researched from its official source and all required fields are complete.
+
+## 5. Passport Maker UX and compliance state machine
+
+1. A country/category-specific SEO page can preselect a spec, but the tool always allows changing both selections.
+2. Upload is always available. The user may upload before selecting country/category.
+3. Country selection populates only categories present in the verified catalog for that country.
+4. Crop is disabled until a photo, country, and category are selected. Its label includes the selected category and dimensions when known, for example “Crop to Canada Visitor Visa (minimum 35 × 45 mm)” rather than inventing an exact size.
+5. The live guide shows aspect ratio, head-size target, and eye-line where verified. Face detection is optional and on-device; manual drag/pinch/zoom remains available if detection fails or is not licensed/available.
+6. Checks warn about low resolution, head size, and other measurable issues. The checklist clearly separates things software cannot judge: expression, glasses, shadows, clothing, recency, and originality.
+7. Background colour is locked to the verified requirement in Passport mode. The general Background Remover may offer transparent, white, off-white, red, blue, and custom colours.
+8. Full downloads produce, where permitted: an exact-pixel digital file and a printable cut-out sheet with millimetre dimensions/crop marks. Filenames are derived from the spec slug and dimensions, for example `canada-visitor-visa-min-35x45mm.jpg` only after the exact output dimensions are known; never use a misleading exact-size filename for a minimum-only spec.
+9. Strict/reference-only records never display a success message implying government acceptance. The success screen may cross-sell CV, cover letter, PDF compression, and saved profiles only after the permitted download flow.
+
+### Core components
+
+- `PhotoSpecCatalog` and dependent `CountrySelect` / `CategorySelect`
+- `PhotoUpload` with local object URLs and cleanup
+- `CropGuide` with manual controls and optional face detection
+- `ComplianceChecklist` driven by spec operation flags
+- `PreviewPaywall` with useful watermarked/low-resolution preview
+- `DownloadPack` with exact export validation
+- `CreditBalance` and `EntitlementBadge`
+- `AdminHostingDashboard`
+
+## 6. Browser-local processing and privacy
+
+- Use Canvas for crop, resize, exact-pixel output, colour backgrounds, compression, and print-sheet layout.
+- Use pdf-lib for PDF/image composition and the planned PDF operations.
+- Use Tesseract.js only for the later OCR phase, in-browser.
+- Background removal and face detection must run on-device after the Phase 0 model spike. Model assets must be versioned, pinned, cached, and measured for download size.
+- Never send source photos, PDFs, CV profile contents, or generated documents to a processing server. Supabase stores account/profile/credit data only with account and consent.
+- Do not put sensitive files in analytics events, logs, error reports, or payment webhooks.
+- Revoke temporary object URLs and release large canvases/workers after use. Provide a manual fallback for detection and a clear error state for unsupported devices.
+- Model/runtime telemetry, if any, requires informed consent and must not include image content. The MediaPipe repository notes that its Tasks APIs can send performance/utilization metrics to Google; this must be reviewed and disabled or disclosed before use where required.
+
+## 7. Data model and security
+
+### 7.1 Supabase tables
+
+| Table | Purpose and important fields |
+| --- | --- |
+| `profiles` | Supabase auth user ID, display name, CV/profile JSON, consent timestamps, created/updated timestamps |
+| `photo_specs` | Catalog fields in §4.1; admin-controlled writes, public read only for launch-enabled verified records |
+| `photo_spec_sources` | Source observations, checked dates, excerpts, and conflict history |
+| `credit_balances` | One row per user, current integer credit balance, updated timestamp |
+| `credit_ledger` | Immutable entries: user ID, delta, resulting balance, entry type, reference type/ID, idempotency key, created timestamp |
+| `credit_products` | Product SKU, credit quantity, price/currency, active flag, provider price ID |
+| `purchases` | Provider/customer/reference IDs, SKU, amount/currency, status, idempotency key; no card data |
+| `entitlements` | User ID, product/pass type, start/end dates where applicable, status; pass expiry never expires ordinary credits |
+| `downloads` | User ID, spec/tool, preview/full status, credit reservation/consumption reference, timestamps |
+| `credit_snapshots` | Admin-entered hosting actuals and estimates, period, notes, entered-by, created timestamp |
+| `admins` | Admin user IDs/roles; RLS-only administration, not a public role claim supplied by the client |
+
+Application tracker and Seller Studio records are added in their later phases.
+
+### 7.2 RLS and mutation rules
+
+- Users can read/update only their own profile and read their own balances, ledger, purchases, entitlements, and downloads.
+- Users cannot directly insert, update, or delete ledger entries or arbitrarily increase balances.
+- Balance changes occur in one database transaction through a trusted server/webhook path using the service role. The client never supplies a trusted balance delta.
+- Payment webhooks verify the provider signature, use provider event IDs/idempotency keys, and process each event once.
+- A download reserves/consumes credits atomically; failed or cancelled downloads are reversed with explicit ledger entries. Refunds also create explicit entries rather than editing history.
+- `credit_snapshots` and admin configuration are admin read/write only. Public visitors never see the admin dashboard.
+- Static spec data may be public only when verified and launch-enabled. Draft/conflict records are not exposed through a public API.
+
+## 8. Payments, credits, and preview monetization
+
+### 8.1 Product hypotheses — not final prices
+
+- Free, useful watermarked/low-resolution preview with unlimited tries; full download requires a credit or an active entitled pass.
+- Hypothesis: one full photo download = one credit at approximately **$4.99**.
+- Hypothesis: a four-credit pack at approximately **$9.99**.
+- Ordinary credits **never expire**.
+- Optional test: first full download free after signup to capture email; founder must choose on/off before enabling.
+- Hypothesis: 30-day Job-Search Pass at approximately **$9.99**, unlocking Job Hunt and document tools during an episodic search. Pass expiry is separate from permanent credits.
+- Seller Pro later: hypothesis **$19–24/month**.
+- A $9/month consumer subscription is considered only after retention data proves it is needed.
+- Free/generous PDF utilities, compressor, and other zero-marginal-cost tools drive traffic and email capture.
+
+### 8.2 Payment processor gate
+
+- Evaluate a merchant-of-record provider in the Paddle/Lemon Squeezy class; do not assume eligibility from Cameroon.
+- Start approval/KYC early and verify the actual eligibility, supported countries, payout method, tax handling, and webhook capabilities.
+- Decide whether a PayPal fallback is needed. Never store card data in ApplyKit or Supabase.
+- The processor decision determines whether the tiny stateless webhook is a Next.js/Netlify route or a Supabase function. Choose the cheapest simplest option after approval; no server-side image/PDF processing is allowed.
+
+### 8.3 Credit ledger rules
+
+- One credit represents one full photo download unless the approved product catalog says otherwise.
+- Purchases create a positive ledger entry only after a verified successful provider event.
+- Full-download consumption creates a negative entry and a download reference; preview attempts create no charge.
+- Idempotency keys prevent duplicate webhook events and duplicate download consumption.
+- Refunds, failed downloads, and manual adjustments create compensating entries; balances are never edited to hide history.
+- Passes and credits are separate entitlement types so a 30-day pass does not make permanent credits expire.
+
+## 9. Hosting budget and admin dashboard
+
+### 9.1 Shared Netlify pool
+
+ApplyKit uses the same Netlify account/team as MarketLift, with a separate site and Supabase project. Do not create a second account/team to reset or duplicate the free pool.
+
+One config object per codebase must contain the pool size, prices, slices, caps, and reset-anchor day. The initial config values are:
+
+```text
+team pool: 300 credits/month (Free; 1,000 after an approved upgrade)
+shared reserve: 30 credits
+MarketLift internal slice: 170 credits
+ApplyKit internal slice: 100 credits
+production deploy: 15 credits each
+bandwidth: 20 credits/GB
+requests: 2 credits/10,000 requests
+compute: 10 credits/GB-hour
+ApplyKit planned caps: 3 production deploys, 2 GB bandwidth,
+  50,000 requests, 0.5 GB-hour compute per month
+```
+
+Netlify reports team totals, not reliable per-site splits. ApplyKit slice numbers are internal estimates, never presented as Netlify actuals. Unused slice borrowing requires actual headroom and an intact reserve, with MarketLift priority.
+
+Threshold guidance:
+
+- **50%:** tighten/batch deploys.
+- **75%:** emergency deploys only; non-essential merges are frozen.
+- **Approaching 100%:** freeze production deploys; reserve is for critical fixes/security only.
+- **100%:** Netlify may pause all team sites until reset.
+
+The reset anchor is the team creation day and must be supplied/verified from Netlify; it is not known in this repository. Launch just after a monthly reset after checking actual usage.
+
+### 9.2 `/admin/hosting`
+
+The dashboard is admin-only, mobile-friendly, and shows:
+
+- team credits used/pool size, remaining credits, reset date, and days to reset;
+- typed team actuals from Netlify Billing → Usage for production deploys, bandwidth, requests, and compute;
+- internal MarketLift/ApplyKit/reserve slices with used-estimate versus slice and traffic lights;
+- a deploy estimator with inputs for planned deploys and traffic forecasts;
+- threshold guidance and a clear “last updated by/date” label;
+- a warning that Netlify team actuals cannot provide exact per-site splits.
+
+The MVP uses identical manual monthly snapshots in each site's separate Supabase project. Because that can diverge, Phase 0 must record a founder decision on a single shared snapshot source versus accepting manual duplication. Do not fake per-site precision or automatically sync without approval.
+
+### 9.3 Deploy discipline
+
+- Development/testing uses branch deploys/Deploy Previews; deploy credits are zero, but preview traffic still counts.
+- Keep previews unlisted/noindex.
+- Batch production releases. Estimate 15 credits per production deploy plus bandwidth/request/compute forecasts before every merge to `main`.
+- Check `/admin/hosting` and actual Netlify Billing → Usage before a production merge; report projected total and remaining to the founder.
+- Never push directly to `main`, and never merge to `main` just to test. Branch → PR → preview test/approval → one merge → confirm production.
+- ApplyKit's internal cap is three production deploys/month unless the founder approves more.
+- A genuine outage/security fix may be expedited only after stating the credit cost when possible.
+
+## 10. Background-removal model spike
+
+### 10.1 License/provenance screen completed in this Phase 0 draft
+
+- **RMBG-2.0 and RMBG-3.0:** the official BRIA repository carries a Creative Commons Attribution–NonCommercial 4.0 license and states that commercial use requires a separate agreement. They are excluded from self-hosted commercial MVP weights. A paid BRIA API/license is a separate founder-budget decision and would conflict with the zero-per-use-API-cost goal unless explicitly approved.
+  - https://github.com/Bria-AI/RMBG-3.0
+  - https://github.com/Bria-AI/RMBG-3.0/blob/dev/LICENSE
+- **MediaPipe:** the official repository has an Apache-2.0 license. Repository licensing alone is not enough to approve every model artifact or converted weight; the exact model card, artifact, conversion source, and notices must be recorded before shipping.
+  - https://github.com/google-ai-edge/mediapipe
+  - https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE
+- **U-2-Net:** the official repository has an Apache-2.0 license. The exact weight/conversion provenance and training-data terms still need review; do not assume that a third-party ONNX conversion inherits a license automatically.
+  - https://github.com/xuebinqin/U-2-Net
+  - https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE
+
+### 10.2 Options to evaluate
+
+| Option | Potential benefit | Required caution |
+| --- | --- | --- |
+| MediaPipe person/selfie segmentation | Small, on-device, person-focused; useful for passport portraits | Not proven for products, pets, logos, hair/fur, glass, or multiple subjects; verify model-specific license and telemetry |
+| U-2-Net / u2netp or a properly licensed general model | General salient-object approach; potential product/pet coverage | Quality on hair/fur/glass/multiple subjects and model/conversion provenance must be tested; full-size models can be too large for free hosting |
+| Paid BRIA API or commercial weights license | Potentially stronger commercial quality | Per-use API cost and licence budget conflict with the core cost target; founder approval required |
+
+### 10.3 Quality spike protocol and status
+
+Before selecting a model, test founder-supplied or properly licensed samples of a person, product, pet, and logo, including hair/fur, glass, multiple subjects, low light, EXIF-rotated phone photos, and high-resolution images. Measure subject retention, edge errors, false background retention, latency, memory, output alpha quality, model/runtime download bytes, and offline/cache behavior on a mid-range Android phone and iPhone.
+
+**Status:** license screen is documented above; the quality benchmark has **not been run** because no approved model artifact and representative test set have been selected. No background-removal model is approved for MVP yet. The spike must produce a report with exact artifact URLs/revisions, SHA-256 hashes, licenses/notices, quality results, and bandwidth estimates before a model is chosen.
+
+Bandwidth estimate for planning:
+
+```text
+credits = monthly_users × model_MB / 1000 × 20 credits/GB
+```
+
+Include runtime/WASM bytes and cache behavior in the estimate, not just the model file.
+
+## 11. Phase 0 deliverables and open decisions
+
+| Item | Current state |
+| --- | --- |
+| Detailed BUILD_SPEC | Drafted in this file; founder approval requested |
+| Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
+| Official photo specs | US/Canada research recorded above; conflicts, old sources, missing fields, and annual-cycle checks remain launch gates |
+| Model quality/license spike | License screen partially documented; quality benchmark and final model decision pending |
+| Payment processor | Provider eligibility/KYC, webhook choice, and PayPal fallback pending |
+| Hosting actuals/reset anchor | Founder must enter Netlify Billing → Usage actuals and verify the team reset date |
+| Snapshot synchronization | Founder decision pending; MVP default is identical manual entry in both projects |
+| Pricing/free-download test | Hypotheses only; founder approval required |
+
+Founder decisions still needed:
+
+1. Approve this architecture and the owned `applykit.ymlux.shop` domain for the beta.
+2. Choose the payment processor eligibility/KYC path and any PayPal fallback.
+3. Confirm launch country/category order beyond the USA/Canada research queue (Nigeria/UK priority?).
+4. Approve or revise credit pricing, pack sizes, and whether the first full download is free.
+5. Choose the background-removal option only after the quality/license spike.
+6. Approve reference-only behavior for strict professional/unaltered categories.
+7. Decide how hosting snapshots are shared or whether manual duplication is acceptable.
+
+## 12. Phased implementation plan
+
+### Phase 0 — before scaffolding
+
+1. Founder reviews/approves this BUILD_SPEC.
+2. Complete official-source research and resolve every conflict/unknown required for launch records.
+3. Complete the model quality/license spike and report exact artifacts, licenses, quality, and bandwidth.
+4. Verify DNS/custom-domain setup and complete trademark clearance; do not purchase a domain.
+5. Start/verify payment processor eligibility and KYC from Cameroon; choose webhook topology.
+6. Enter hosting actuals, verify reset anchor, and decide snapshot synchronization.
+7. Approve the MVP only after these gates are addressed or explicitly accepted by the founder.
+
+### Phase 1 MVP — after approval
+
+- Scaffold the separate Next.js/Supabase/Netlify project.
+- Accounts, profiles, static spec pages, Passport Maker (only verified launch categories), Background Remover after model approval, image-to-PDF, PDF merge/split/compress, image compressor/converter, CV Maker, Cover Letter Maker, credits, Job-Search Pass payments, and SEO landing pages.
+- Ship `/admin/hosting` and the credit ledger.
+- Test the complete mobile upload → crop → preview → paid download journey.
+
+### Phase 2
+
+- More country specs only after official research.
+- PDF to Word/images/text, OCR, ATS checker, Seller Studio batch/mockups/listing packs.
+
+### Phase 3
+
+- Application tracker, PDF protect/sign, Brand Kit, and possible API.
+
+The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning hypothesis, not a committed deadline.
+
+## 13. Acceptance tests
+
+- **Catalog correctness:** dependent country/category options match verified records; no cross-country category leakage; conflicted records cannot publish.
+- **Export correctness:** automated tests verify exact pixel dimensions, aspect ratio, format, file-size limit, colour space where specified, and print-sheet millimetre dimensions/crop marks.
+- **Unit handling:** tests explicitly cover the source's kB/MB wording and the selected byte conversion; no silent KB/KiB ambiguity.
+- **Compliance:** strict professional/original/unaltered records cannot enable background replacement or claim acceptance; every public spec page has source URL, checked date, and disclaimer.
+- **Monetization:** preview is genuinely useful and free; full download is gated; credits never expire; concurrent downloads and repeated webhooks cannot create negative balances or duplicate credits.
+- **Privacy:** network tests show source files are not uploaded for processing; profile data is saved only with account/consent.
+- **Licensing:** no RMBG-2.0 weights, no unapproved model artifacts, no AI text generation in core, and no unlicensed stock media.
+- **Mobile E2E:** upload → select options → crop/guide → preview → pay/entitle → digital/print download works on a phone viewport.
+- **Hosting dashboard:** mobile admin view shows pool remaining, reset countdown, estimated slices, deploy safety, and last-updated metadata; it is never publicly visible.
+
+## 14. Economics and ad-test plan
+
+- Planning cash to first verdict: approximately **$350–800**, including a **$300–600** diagnostic ad test. The owned domain removes the initial dedicated-domain purchase from this estimate; DNS/trademark work may still have costs.
+- Use free tiers only with the shared Netlify budget and Supabase discipline. Estimate credits before every major production deploy.
+- Mockup assets start with self-made/licensed material; any later licensed asset library is budgeted separately.
+- The estimated ~90% gross margin before payment fees/ads is a hypothesis, not a guarantee. CAC versus LTV and founder time are the main constraints.
+- Weeks 1–3 of ads are diagnostics, not scale. Measure CPC, cost per activated user, preview-to-paid-download conversion, and results by segment (passport, CV, PDF).
+- Prioritize high-intent searches such as “DV lottery photo 600x600” and country/category-specific photo queries, while keeping claims within verified specs.
+- Scale only segments with acceptable CAC/LTV on ApplyKit's own data. Do not treat preview traffic as free hosting usage.
+
+## 15. Founder review checklist
+
+Please review this draft and indicate approval or changes to:
+
+- the owned `applykit.ymlux.shop` domain decision;
+- the route/data/payment/credit architecture;
+- the conservative handling of strict photo categories and unresolved source conflicts;
+- the Phase 0 model, payment, domain, and hosting gates.
+
+This draft does not authorize MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change.
