@@ -1,19 +1,28 @@
 import { apiErrorResponse } from '@/lib/api-error';
-import { sandboxPaymentsEnabled } from '@/lib/payments';
 import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
+import { getPaymentRuntime } from '@/lib/server/payment-providers';
 
 export async function GET(request: Request) {
   try {
     await getRequestUser(request);
-    const sandbox = sandboxPaymentsEnabled();
-    const { data, error } = await getServerSupabase()
+    const runtime = getPaymentRuntime();
+    // REST PayPal uses the positive-price provider catalog. Mock transports use
+    // the existing zero-price sandbox catalog and never make a network request.
+    const paidCatalog = runtime.transport === 'rest';
+    let productsQuery = getServerSupabase()
       .from('credit_products')
       .select('sku,credit_quantity,price,currency,is_sandbox,product_type,pass_type,interval_days')
       .eq('active', true)
-      .eq('is_sandbox', sandbox)
-      .order('price');
+      .eq('is_sandbox', !paidCatalog);
+    if (paidCatalog) productsQuery = productsQuery.gt('price', 0);
+    const { data, error } = await productsQuery.order('price');
     if (error) throw error;
-    return Response.json({ products: data ?? [], mode: sandbox ? 'sandbox' : 'live' });
+    return Response.json({
+      products: data ?? [],
+      mode: runtime.mode,
+      provider: runtime.provider.name,
+      transport: runtime.transport,
+    });
   } catch (caught) {
     return apiErrorResponse(caught);
   }

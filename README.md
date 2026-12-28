@@ -1,22 +1,22 @@
 # ApplyKit
 
-A local-first ApplyKit MVP scaffold built with Next.js, React, and TypeScript. The approved product rules and official-source research are in [`docs/BUILD_SPEC.md`](docs/BUILD_SPEC.md).
+A local-first ApplyKit MVP built with Next.js, React, TypeScript, and Supabase. The approved product rules and official-source research are in [`docs/BUILD_SPEC.md`](docs/BUILD_SPEC.md).
 
 ## Current status
 
-- Local implementation on `arena/cb5f7dbd-applykit`; no production deployment or production merge.
-- Browser-local image conversion, resizing, compression, image-to-PDF, PDF merge, page extraction, PDF rewrite, and CV/cover-letter PDF export.
-- Worldwide ISO country selector. Passport categories remain disabled until their records are verified, complete, and explicitly launch-enabled; no unverified preset is published.
-- A separate **ApplyKit** Supabase project was created in the founder’s existing organization on 2026-12-28. MarketLift was not modified. The initial schema, 249-country seed, owner-role migrations, and payment-management migration are applied to ApplyKit only.
-- Visitor Supabase auth uses a publishable key for email/password signup and passwordless email links. Google signup is deferred by the founder and is not part of the current MVP. This workspace has an ignored `.env.local`; no service-role key or credential is committed.
-- The `/admin` backend supports founder email/password registration and sign-in. A private confirmed-email trigger assigns owner access only to the configured founder email; visitors receive ordinary accounts, and no password is generated or stored in Git.
+- Implementation is on `arena/cb5f7dbd-applykit`. No production deployment, DNS change, KYC submission, or PR merge has been performed. MarketLift was not modified.
+- Browser-local image conversion, resizing, compression, image-to-PDF, PDF merge, page extraction, PDF rewrite, and CV/cover-letter PDF export are implemented.
+- The worldwide ISO country selector is implemented. Passport categories remain disabled until their records are verified, complete, and explicitly launch-enabled; no unverified preset is published.
+- A separate **ApplyKit** Supabase project (`gfvehtbijnxaosbyplqr`) is active in `us-west-2`. The initial schema, 249-country seed, owner-role migrations, payment-management migration, and additive provider-checkout migration are applied to ApplyKit only.
+- Visitor Supabase auth uses a publishable key for email/password signup and passwordless email links. Google signup is deferred by the founder and is not part of the current MVP. Email confirmation remains enabled.
+- `/admin` supports founder email/password registration and sign-in. A private confirmed-email trigger assigns owner access automatically; visitors receive ordinary accounts. No password is generated or stored in Git.
 - The signed-in account overview reads only the visitor’s own profile, purchase history, entitlements, and credit balance through ApplyKit RLS; `/billing` also reads their subscriptions.
-- `/billing` implements the provider-agnostic sandbox billing path: zero-price credit/pass products, idempotent checkout, purchase history, server-side credit and entitlement fulfillment, pending-purchase cancellation, sandbox refunds, and subscription cancellation. Sandbox mode never collects card data or makes a real charge; live provider checkout/KYC remains separately gated.
-- Server-only provider frameworks for PayPal Orders API (mock or sandbox REST) and Resend (mock or explicitly enabled REST) are implemented and tested. Mock transports are the default and make no external requests. PayPal live mode is rejected, and real Resend sending requires explicit opt-in. These frameworks are not yet wired to checkout routes or Supabase Auth email delivery.
-- The payment API uses a server-only Supabase secret for authenticated RPC calls. The current local environment has publishable browser configuration only, so sandbox API calls report a server-configuration error until that server-only value is supplied locally. No service-role value belongs in Git or any `NEXT_PUBLIC_*` variable.
-- `/admin/hosting` is the private owner/admin control center. It includes platform shortcuts, admin catalog visibility, hosting snapshot entry, and owner-only role management. The first owner must be bootstrapped after the founder creates or signs in to an ApplyKit auth user.
-- Background removal and production billing remain disabled pending their Phase 0 gates. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
-- Netlify Deploy Previews are the intended test path from the Supabase amendment, but Netlify is not available as a connected connector or CLI in this sandbox. No Netlify preview was created and Vercel was not substituted.
+- `/billing` now uses the server-side payment provider framework. The default is a deterministic zero-price sandbox mock with idempotent checkout, purchase history, credit/entitlement fulfillment, pending-purchase cancellation, refunds, and test subscription cancellation. Mock checkout makes no network request and works in deployed previews.
+- PayPal Orders API REST routes support sandbox and explicitly enabled live configuration, approval redirects, authenticated capture, native PayPal webhook verification, capture amount checks, and capture refunds. Generic HMAC webhooks are restricted to sandbox events. Live mode requires production mode, matching live settings, explicit `ALLOW_LIVE_PAYMENTS=true`, live credentials, and an approved positive-price catalog; no paid prices are invented by the migration.
+- Authenticated purchase receipts use the email provider framework. The default mock sends no email; real Resend delivery requires explicit opt-in and verified sender configuration. Supabase Auth continues to handle signup and magic-link email.
+- `/admin/hosting` is the private owner/admin control center with platform shortcuts, admin catalog visibility, hosting snapshot entry, and owner-only role management.
+- Background removal remains disabled pending its model quality/license gate. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
+- `netlify.toml` contains the current Next.js build settings (`npm run build`, `.next`) and leaves Netlify’s OpenNext adapter unpinned. Netlify was not available as a connected connector, so no Netlify deployment or DNS change was made.
 
 ## Run locally
 
@@ -27,18 +27,9 @@ npm run dev
 
 Open the local Next.js preview. The development server binds to `0.0.0.0` for the workspace preview.
 
-Optional Supabase configuration:
+For Supabase configuration, merge the needed entries from `.env.example` into the ignored `.env.local`; do not overwrite an existing local file. Browser variables must contain only the ApplyKit URL and publishable/legacy anon key. Server API routes additionally need `APPLYKIT_SUPABASE_URL` and `APPLYKIT_SERVICE_ROLE_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`). No service-role value belongs in Git or any `NEXT_PUBLIC_*` variable.
 
-```bash
-# For a fresh setup, copy .env.example to .env.local.
-# If .env.local already exists, merge the needed entries instead of overwriting it.
-# Browser configuration: ApplyKit URL and publishable key only.
-# Optional server-only sandbox configuration is documented in .env.example.
-```
-
-Without the browser variables, the app remains in local mode and its file tools work without an account. Browser variables must never contain a service-role/secret key. `.env.example` provides the Supabase, server-only key, PayPal sandbox, and Resend settings. The PayPal and Resend modules now include mock providers and REST adapters, but the existing checkout and Supabase Auth email flows still use their current sandbox/Supabase paths; live PayPal mode and credentials remain unconfigured.
-
-For local development, fill `.env.local` directly rather than using Netlify. Netlify environment variables would only be needed for a separately approved deployment; no hosting or deployment change is being made here. The browser client accepts ApplyKit's publishable key or legacy anon key through `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`. `NEXT_PUBLIC_SITE_URL` is optional; current auth redirects use the browser origin and Supabase's redirect allowlist.
+Without browser variables, the app remains in local mode and its file tools work without an account. `NEXT_PUBLIC_SITE_URL` is optional for local mock checkout; set the canonical HTTPS origin for a deployed PayPal flow.
 
 ## Checks
 
@@ -48,6 +39,19 @@ npm test
 npm run build
 ```
 
+The provider tests use mocked fetch implementations and send no real PayPal or Resend requests.
+
+## Payment and email workflow
+
+1. Sign in at `/billing` with an ApplyKit account.
+2. With the default settings, create a zero-price sandbox checkout and complete, cancel, or refund the test purchase from the purchase table.
+3. To use PayPal REST, configure the selected mode’s credentials and `PAYPAL_TRANSPORT=rest`. PayPal approval returns to `/billing`; the authenticated capture route verifies the order, amount, and currency before fulfillment. Configure the corresponding PayPal-native webhook for capture and refund events.
+4. Use **Email receipt** on a paid purchase. Mock email mode reports a mock result without sending; Resend mode sends only after its explicit configuration and opt-in.
+
+## Netlify environment variables
+
+See [`docs/NETLIFY_ENV.md`](docs/NETLIFY_ENV.md) for the complete ready-to-paste list, including separate PayPal sandbox and live API variables, required/optional distinctions, and settings that belong in Supabase or PayPal dashboards rather than Netlify.
+
 ## Supabase
 
-See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, payment schema, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project.
+See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, payment schema, auth redirect settings, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project.

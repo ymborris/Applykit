@@ -88,6 +88,66 @@ describe('payment provider framework', () => {
     expect(body.intent).toBe('CAPTURE');
     expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
   });
+  it('uses separate live credentials and production endpoints only after explicit opt-in', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'live-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'LIVE-ORDER-1',
+        links: [{ rel: 'approve', href: 'https://www.paypal.com/approve' }],
+      }));
+    const config = getPayPalConfig({
+      PAYPAL_MODE: 'live',
+      PAYPAL_TRANSPORT: 'rest',
+      ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_LIVE_CLIENT_ID: 'live-client',
+      PAYPAL_LIVE_CLIENT_SECRET: 'live-secret',
+      PAYPAL_SANDBOX_CLIENT_ID: 'sandbox-client',
+      PAYPAL_SANDBOX_CLIENT_SECRET: 'sandbox-secret',
+    });
+    const provider = new PayPalRestProvider(config, asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    expect(checkout.checkoutUrl).toBe('https://www.paypal.com/approve');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api-m.paypal.com/v1/oauth2/token');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api-m.paypal.com/v2/checkout/orders');
+    const auth = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(auth.headers).toMatchObject({ Authorization: `Basic ${Buffer.from('live-client:live-secret').toString('base64')}` });
+  });
+
+  it('does not fall back to sandbox credentials when live credentials are missing', () => {
+    expect(() => getPaymentProvider({
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'paypal',
+      PAYPAL_MODE: 'live',
+      PAYPAL_TRANSPORT: 'rest',
+      ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_CLIENT_ID: 'sandbox-client',
+      PAYPAL_CLIENT_SECRET: 'sandbox-secret',
+    })).toThrow('Live PayPal is not fully configured');
+  });
+
+  it('verifies PayPal webhooks through the native verification endpoint', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({ verification_status: 'SUCCESS' }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox',
+      PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client',
+      PAYPAL_CLIENT_SECRET: 'secret',
+      PAYPAL_WEBHOOK_ID: 'webhook-id',
+    }), asFetch(fetchMock));
+    const headers = new Headers({
+      'paypal-auth-algo': 'SHA256withRSA',
+      'paypal-cert-url': 'https://api.paypal.com/cert.pem',
+      'paypal-transmission-id': 'transmission',
+      'paypal-transmission-sig': 'signature',
+      'paypal-transmission-time': '2026-12-28T00:00:00Z',
+    });
+    await expect(provider.verifyWebhook({ id: 'event-1' }, headers)).resolves.toBe(true);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api-m.sandbox.paypal.com/v1/notifications/verify-webhook-signature');
+    const body = JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string) as { webhook_id: string };
+    expect(body.webhook_id).toBe('webhook-id');
+  });
 });
 
 describe('email provider framework', () => {

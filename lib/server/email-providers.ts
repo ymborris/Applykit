@@ -46,7 +46,7 @@ export class MockEmailProvider implements EmailProvider {
   }
 }
 
-/** Resend REST adapter. Sending is opt-in and no current route invokes it. */
+/** Resend REST adapter for server-side transactional email. Sending is opt-in. */
 export class ResendEmailProvider implements EmailProvider {
   constructor(
     private readonly config: EmailConfig,

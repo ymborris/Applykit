@@ -28,6 +28,7 @@ Applied to ApplyKit only:
 3. `20261228000002_owner_admin` — owner role and owner-only admin-role management.
 4. `20261228000003_founder_owner` — private founder-email setting and confirmed-email owner trigger.
 5. `20261228000004_payment_management` — sandbox products, purchase events, subscriptions, idempotent fulfillment, refunds, and service-role-only payment functions (remote version `20261228185059`).
+6. `20261228000005_provider_checkout` — provider order/approval/capture references, idempotent provider checkout, and receipt tracking; all new functions are service-role-only (remote version `20261228200442`).
 
 The current ApplyKit project has the founder email configured privately. It still has zero auth users and zero admin rows until the founder completes real email/password registration and confirmation.
 
@@ -48,11 +49,11 @@ The account page supports visitor email/password signup and passwordless **Email
 
 Email confirmation remains enabled. Hosted Supabase projects have a best-effort built-in email service for local testing (currently rate-limited); custom SMTP is recommended for production delivery. No SMTP secret or service-role key belongs in this repository.
 
-Signed-in visitors can read their own profile, purchase history, entitlements, and credit balance through ApplyKit RLS; `/billing` also reads their subscriptions. The account overview is read-only; `/billing` provides the sandbox purchase-management UI.
+Signed-in visitors can read their own profile, purchase history, entitlements, and credit balance through ApplyKit RLS; `/billing` also reads their subscriptions. The account overview is read-only; `/billing` provides provider-aware purchase management and receipt actions.
 
-The payment migration adds zero-price `sandbox_photo_credit`, `sandbox_credits_4`, and 30-day `sandbox_job_search_pass` test products. Sandbox checkout, completion, pending cancellation, refund compensation, and subscription cancellation use server-side RPCs with stable idempotency keys. Sandbox mode does not renew subscriptions, collect card data, submit KYC, or make real charges. Live provider checkout and provider-managed refunds remain gated by the payment approval path.
+The payment migration adds zero-price `sandbox_photo_credit`, `sandbox_credits_4`, and 30-day `sandbox_job_search_pass` test products. Sandbox checkout, completion, pending cancellation, refund compensation, and subscription cancellation use server-side RPCs with stable idempotency keys. Sandbox mode does not renew subscriptions, collect card data, submit KYC, or make real charges. The additive provider migration does not seed paid products or prices.
 
-Payment API routes require a server-only Supabase secret/key in `APPLYKIT_SERVICE_ROLE_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; the current local `.env.local` contains only the publishable browser configuration. Never put that server value in a `NEXT_PUBLIC_*` variable or commit it. Signed webhooks additionally require a local `PAYMENT_WEBHOOK_SECRET`; the generic route verifies the raw-body HMAC and stores only safe metadata, not the raw payload.
+Payment API routes require a server-only Supabase secret/key in `APPLYKIT_SERVICE_ROLE_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; the current local `.env.local` contains only the publishable browser configuration. Never put that server value in a `NEXT_PUBLIC_*` variable or commit it. The generic webhook verifies raw-body HMAC for sandbox events only and stores safe metadata, not the raw payload. PayPal uses `/api/payments/paypal/webhook` with PayPal-native signature verification and mode-specific webhook IDs.
 
 ## Owner bootstrap
 

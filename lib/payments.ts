@@ -2,7 +2,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ApiError } from '@/lib/api-error';
 
 export function sandboxPaymentsEnabled() {
-  return (process.env.PAYMENT_MODE ?? 'sandbox') === 'sandbox' && process.env.NODE_ENV !== 'production';
+  // Kept for callers of the original sandbox helper. Mock sandbox checkout is
+  // safe in a deployed preview; real PayPal mode has its own explicit gates.
+  return (process.env.PAYMENT_PROVIDER ?? 'sandbox') === 'sandbox'
+    && (process.env.PAYMENT_MODE ?? 'sandbox') === 'sandbox';
 }
 
 export function requireSandboxPayments() {

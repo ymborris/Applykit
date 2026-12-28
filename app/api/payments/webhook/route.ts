@@ -1,6 +1,7 @@
 import { ApiError, apiErrorResponse } from '@/lib/api-error';
 import { verifyWebhookSignature } from '@/lib/payments';
 import { getServerSupabase } from '@/lib/server-supabase';
+import { getPaymentRuntime } from '@/lib/server/payment-providers';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const purchaseStatuses: Record<string, string> = {
@@ -59,6 +60,10 @@ function safeEventPayload(event: Record<string, unknown>) {
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
+    const runtime = getPaymentRuntime();
+    if (runtime.provider.name !== 'sandbox' || runtime.transport !== 'mock' || runtime.mode !== 'sandbox') {
+      throw new ApiError('The generic HMAC webhook is only available for the default sandbox mock provider.', 503);
+    }
     const secret = process.env.PAYMENT_WEBHOOK_SECRET;
     if (!secret) throw new ApiError('Payment webhook is not configured.', 503);
     if (!verifyWebhookSignature(rawBody, request.headers.get('x-applykit-signature'), secret)) {
@@ -74,6 +79,9 @@ export async function POST(request: Request) {
       throw new ApiError('Invalid webhook JSON.', 400);
     }
     const provider = requiredString(event, 'provider');
+    if (provider !== 'sandbox') {
+      throw new ApiError('This HMAC endpoint is for sandbox events only. Use the PayPal-native webhook for PayPal events.', 400);
+    }
     const eventId = requiredString(event, 'event_id');
     const type = requiredString(event, 'type');
     const payload = safeEventPayload(event);
