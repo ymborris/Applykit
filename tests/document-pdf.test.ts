@@ -1,0 +1,19 @@
+import { PDFDocument } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import { createProfilePdf } from '@/lib/document-pdf';
+import { emptyProfile } from '@/lib/profile';
+
+describe('local profile PDF export', () => {
+  it('creates a readable CV PDF without a server', async () => {
+    const blob = await createProfilePdf({
+      ...emptyProfile,
+      fullName: 'Test User',
+      headline: 'Product designer',
+      summary: 'A local test profile.',
+      experience: 'Designer · Example · 2026',
+    }, 'cv');
+    const document = await PDFDocument.load(await blob.arrayBuffer());
+    expect(document.getPageCount()).toBeGreaterThan(0);
+    expect(blob.type).toBe('application/pdf');
+  });
+});

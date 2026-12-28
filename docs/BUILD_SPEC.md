@@ -8,7 +8,9 @@
 
 **Founder decision — 2026-12-28:** Approved this specification with one update: the Passport Photo crop tool must cover **all countries worldwide**, not only the USA and Canada. Official-source verification remains mandatory before any country/category export or public spec page.
 
-**Approval gate:** Spec approval does not waive the Phase 0 verification, model, payment, DNS/trademark, hosting, preview, or credit gates. MVP scaffolding and production deployment still require the explicit MVP approval described below.
+**Approval gate:** Spec approval does not waive the Phase 0 verification, model, payment, DNS/trademark, hosting, preview, or credit gates. The founder’s 2026-12-28 decision authorizes a **local-only Next.js MVP scaffold** on the current branch; production MVP approval, deployment, payments/KYC, hosting changes, MarketLift changes, and merging PR #1 remain separate gates.
+
+**Implementation decision — 2026-12-28:** Finish the feasible Phase 0 work and start building the Next.js MVP locally on `arena/cb5f7dbd-applykit`. Do not deploy, enable payments or KYC, change hosting, modify MarketLift, or merge the pull request. The initial local scaffold includes browser-local image/PDF tools, a worldwide country reference with unverified passport categories disabled, optional Supabase auth configuration, and a local Supabase schema draft. No external ApplyKit project or production resource is created by the scaffold.
 
 ## 1. Source of truth and scope
 
@@ -492,7 +494,7 @@ Before selecting a model, test founder-supplied or properly licensed samples of 
 
 Artifact observations, last checked 2026-12-28 (metadata only, not model approval):
 
-- rembg's official `v0.0.0` / “Models” release exposes `u2netp.onnx` as asset ID `85857953`, size **4,574,861 bytes**, at https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx (API asset: https://api.github.com/repos/danielgatis/rembg/releases/assets/85857953). rembg's source records expected MD5 `8e83ca70e441ab06c318d82300c84806` and a 320×320 ONNX Runtime input path. A direct urllib download failed with TLS EOF, so the file was not downloaded, its MD5/SHA-256 was not verified, and no inference, latency, memory, or bandwidth benchmark ran.
+- rembg's official `v0.0.0` / “Models” release exposes `u2netp.onnx` as asset ID `85857953`, size **4,574,861 bytes**, at https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx (API asset: https://api.github.com/repos/danielgatis/rembg/releases/assets/85857953). rembg's source records expected MD5 `8e83ca70e441ab06c318d82300c84806` and a 320×320 ONNX Runtime input path. Direct urllib and curl download attempts failed with TLS EOF after the release-asset redirect, so the file was not downloaded, its MD5/SHA-256 was not verified, and no inference, latency, memory, or bandwidth benchmark ran. rembg's repository `LICENSE.txt` is MIT for the software; that does not by itself establish the weight or training-data license.
 - The U-2-Net repository's GitHub contents include checked-in result images under `test_data/u2netp_results` and `test_data/u2net_results`; these are result artifacts, not weights or proof of an ONNX conversion. Its inspected `saved_models/face_detection_cv2` directory contains a Haar cascade XML, not model weights. The repository `/releases/latest` request returned 404. Weight/conversion provenance and training-data terms remain unresolved.
 - These observations do not waive the requirement to verify the exact artifact, license/notices, representative quality, and total runtime/WASM bandwidth before selection.
 
@@ -509,6 +511,7 @@ Include runtime/WASM bytes and cache behavior in the estimate, not just the mode
 | Item | Current state |
 | --- | --- |
 | Detailed BUILD_SPEC | Approved with the worldwide passport-photo coverage update; Phase 0 execution gates remain |
+| Local MVP scaffold | Authorized on 2026-12-28 for the current branch only; Next.js image/PDF/CV tools and local catalog safeguards are implemented, with no deployment or production billing |
 | Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
 | Official photo specs | US/Canada research plus UK, Schengen/EU, China, India, and Nigeria observations recorded above; every additional country/category still needs complete official verification and conflict resolution before it can be launch-enabled |
 | Model quality/license spike | License screen and GitHub artifact metadata documented; artifact download/quality benchmark and final model decision pending |
@@ -536,11 +539,11 @@ The architecture, owned domain, and worldwide passport-photo scope are approved.
 4. Verify DNS/custom-domain setup and complete trademark clearance; do not purchase a domain.
 5. Start/verify payment processor eligibility and KYC from Cameroon; choose webhook topology.
 6. Enter hosting actuals, verify reset anchor, and decide snapshot synchronization.
-7. Approve the MVP only after these gates are addressed or explicitly accepted by the founder.
+7. Approve the production MVP only after these gates are addressed or explicitly accepted by the founder. The local-only scaffold decision above does not waive this production gate.
 
 ### Phase 1 MVP — after approval
 
-- Scaffold the separate Next.js/Supabase/Netlify project.
+- Scaffold the separate Next.js/Supabase/Netlify project. The local Next.js scaffold is authorized; any separate hosted project, production Supabase project, or Netlify deploy still requires its own approval.
 - Accounts, profiles, static spec pages, Passport Maker with the worldwide country reference/catalog and crop enabled only for verified launch categories, Background Remover after model approval, image-to-PDF, PDF merge/split/compress, image compressor/converter, CV Maker, Cover Letter Maker, credits, Job-Search Pass payments, and SEO landing pages. USA/Canada are first research records, not a scope limit.
 - Ship `/admin/hosting` and the credit ledger.
 - Test the complete mobile upload → crop → preview → paid download journey.
@@ -584,4 +587,4 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 - The owned `applykit.ymlux.shop` domain, route/data/payment/credit architecture, and conservative handling of strict photo categories and unresolved source conflicts are approved as documented.
 - Remaining Phase 0 execution gates are official-source conflict resolution, the model quality/license benchmark, payment/KYC, DNS/trademark checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit MVP approval.
 
-This specification update does not itself authorize MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change.
+This specification update does not itself authorize production MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change. The separate 2026-12-28 decision authorizes only the local Next.js scaffold described above.
