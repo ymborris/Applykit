@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import { SupabaseAuth } from '@/components/supabase-auth';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 
 type Snapshot = {
@@ -176,9 +177,9 @@ export function AdminPanel() {
 
   if (!checked) return <div className="notice">Checking admin access…</div>;
   if (!client) return <div className="notice notice-primary"><strong>Local mode</strong><p className="small">Supabase is not configured. Admin data and owner roles require the ApplyKit project URL and publishable key.</p></div>;
-  if (!session) return <div className="card"><h2>Owner sign-in required</h2><p>The admin control center is private. Sign in to the ApplyKit Supabase project first.</p><Link className="button button-primary" href="/account">Go to account</Link></div>;
+  if (!session) return <div className="card"><h2>Admin registration &amp; sign in</h2><p>Create an account with your email and password, or sign in. The configured founder email receives owner access automatically after email confirmation.</p><SupabaseAuth redirectPath="/admin" /><div className="divider" /><Link className="button button-secondary" href="/account">Visitor account settings</Link></div>;
   if (!roleLoaded) return <div className="notice">Checking owner role and loading admin data…</div>;
-  if (!isAdmin) return <div className="card"><h2>Owner access required</h2><div className="notice notice-warning">This account is signed in, but no admin role is assigned to its ApplyKit auth user. The founder can bootstrap the owner role after creating/signing in to this project account.</div><Link className="button button-secondary" href="/account">Account settings</Link></div>;
+  if (!isAdmin) return <div className="card"><h2>Owner access required</h2><div className="notice notice-warning">This account is signed in, but it is not an admin. Owner access is assigned only after the configured founder email is confirmed. If this is the founder account, confirm the email and sign in again.</div><Link className="button button-secondary" href="/account">Account settings</Link></div>;
 
   return (
     <div className="admin-panel">
@@ -239,7 +240,7 @@ export function AdminPanel() {
       <section className="card">
         <h2>Admin roles</h2>
         <p className="small">Roles reference ApplyKit auth user UUIDs, not organization member IDs or email addresses. Only the owner can grant or change roles.</p>
-        {admins.length ? <div className="table-wrap"><table><thead><tr><th>Auth user UUID</th><th>Role</th><th>Assigned</th></tr></thead><tbody>{admins.map((admin) => <tr key={admin.user_id}><td className="mono">{admin.user_id}</td><td>{admin.role === 'owner' ? 'Owner' : 'Admin'}</td><td>{new Date(admin.created_at).toLocaleString()}</td></tr>)}</tbody></table></div> : <div className="notice notice-warning">No owner is assigned yet. Create/sign in to the ApplyKit project account, then bootstrap its auth UUID from the service role.</div>}
+        {admins.length ? <div className="table-wrap"><table><thead><tr><th>Auth user UUID</th><th>Role</th><th>Assigned</th></tr></thead><tbody>{admins.map((admin) => <tr key={admin.user_id}><td className="mono">{admin.user_id}</td><td>{admin.role === 'owner' ? 'Owner' : 'Admin'}</td><td>{new Date(admin.created_at).toLocaleString()}</td></tr>)}</tbody></table></div> : <div className="notice notice-warning">No owner is assigned yet. The configured founder email receives owner access after email confirmation.</div>}
         {isOwner ? <form onSubmit={grantRole} style={{ marginTop: 20 }}><div className="form-row"><div className="field"><label htmlFor="role-user-id">Auth user UUID</label><input id="role-user-id" value={roleUserId} onChange={(event) => setRoleUserId(event.target.value)} placeholder="00000000-0000-4000-8000-000000000000" required /></div><div className="field"><label htmlFor="role-value">Role</label><select id="role-value" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'owner')}><option value="admin">Admin</option><option value="owner">Owner</option></select></div></div><button className="button button-primary" type="submit" disabled={savingRole}>{savingRole ? 'Saving…' : 'Grant / update role'}</button></form> : <div className="notice">Owner role required to manage roles.</div>}
       </section>
     </div>

@@ -26,6 +26,9 @@ Applied to ApplyKit only:
 1. `20261228000000_initial_schema` — tables, RLS, credit ledger, and admin snapshot schema.
 2. `20261228000001_seed_countries` — 249 ISO 3166-1 alpha-2 country/territory rows; user-assigned `XK` excluded.
 3. `20261228000002_owner_admin` — owner role and owner-only admin-role management.
+4. `20261228000003_founder_owner` — private founder-email setting and confirmed-email owner trigger.
+
+The current ApplyKit project has the founder email configured privately. It still has zero auth users and zero admin rows until the founder completes real email/password registration and confirmation.
 
 The migration files are in `migrations/`. Do not run them against MarketLift or any other project.
 
@@ -40,11 +43,9 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 
 The current workspace has an ignored `.env.local` with the ApplyKit publishable configuration. Never commit it or put a service-role key in `NEXT_PUBLIC_*` variables.
 
-The account page supports visitor email/password signup, passwordless **Email me a sign-in link** creation, and **Continue with Google**. Redirects use the current browser origin and `/account`. The ApplyKit project's site URL and `/account` redirect allowlist must include every preview origin; the current Arena preview and localhost were configured, and the Netlify Deploy Preview origin must be added when it becomes available.
+The account page supports visitor email/password signup and passwordless **Email me a sign-in link** creation. The `/admin` page also supports founder email/password registration and sign-in. Redirects use the current browser origin and `/account` or `/admin`. The ApplyKit project's site URL and redirect allowlist must include every preview origin; the current Arena preview and localhost were configured for these paths, and the Netlify Deploy Preview origin must be added when it becomes available. Google signup is deferred by the founder and requires no provider configuration for the current MVP.
 
 Email confirmation remains enabled. Hosted Supabase projects have a best-effort built-in email service for local testing (currently rate-limited); custom SMTP is recommended for production delivery. No SMTP secret or service-role key belongs in this repository.
-
-Google sign-in requires a Google Cloud OAuth web client and the Google provider enabled in the ApplyKit Supabase dashboard. The Google authorized redirect URI is `https://gfvehtbijnxaosbyplqr.supabase.co/auth/v1/callback`; add the current app origin as an authorized JavaScript origin as well. The provider credentials must be entered securely in Supabase, never committed or pasted into the app. The current ApplyKit auth configuration has Google disabled, so the button is implemented but cannot complete Google sign-in until that provider is configured.
 
 Signed-in visitors can read their own profile, purchase history, entitlements, and credit balance through ApplyKit RLS. These records are read-only in the account overview; checkout, refunds, and subscription changes remain gated by the payment approval path.
 
@@ -52,9 +53,12 @@ Signed-in visitors can read their own profile, purchase history, entitlements, a
 
 The new ApplyKit project had zero auth users when setup began. Do not assume the organization member UUID is an ApplyKit auth user UUID.
 
-1. Create or sign in to an ApplyKit auth user through the app using email/password, a passwordless email link, or Google after its provider is configured.
-2. Confirm the email and verify that the real user exists in the ApplyKit project’s `auth.users` table. Do not insert directly into `auth.users` or invent credentials.
-3. Through the authorized service-role administrative path, insert that actual auth UUID into `public.admins` with `role = 'owner'` (or update an existing row).
-4. Sign in again and open `/admin/hosting`. The owner can manage roles, read admin catalog records, and enter hosting snapshots.
+The founder email is stored only in the private `public.app_settings` table in the ApplyKit project, not in Git or browser code. The migration `20261228000003_founder_owner` adds a definer trigger on `auth.users`; it never inserts into `auth.users` and never creates a password.
+
+1. Open `/admin`, enter the founder email, choose your own password, and select **Create account**.
+2. Confirm the email. The trigger checks the real auth user's confirmed email against the private setting and assigns that user's UUID the `owner` role in `public.admins` if no owner exists.
+3. Return to `/admin` and sign in with the same email and password. The owner can manage roles, read admin catalog records, and enter hosting snapshots.
+
+Visitors using any other email receive ordinary accounts and cannot claim owner access. If an owner already exists, the trigger does not replace it.
 
 Owner access is highest privilege, but it does not bypass official-source verification, background-model approval, production payments, deployment credits, or production MVP approval. No owner email or UUID is hardcoded in the repository.

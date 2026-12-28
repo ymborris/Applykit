@@ -16,11 +16,11 @@ export default function AccountPage() {
         </section>
         <section className="card">
           <h2>Your ApplyKit account</h2>
-          <p>Visitors can create their own account with email or Google. Account records stay in the separate ApplyKit Supabase project; MarketLift is not used.</p>
+          <p>Visitors can create their own account with email. Account records stay in the separate ApplyKit Supabase project; MarketLift is not used.</p>
           <div className="inline-actions">
             <Link className="button button-secondary" href="/cv-maker">Open CV maker</Link>
             <Link className="button button-secondary" href="/billing">Billing &amp; credits</Link>
-            <Link className="button button-secondary" href="/admin/hosting">Admin control center</Link>
+            <Link className="button button-secondary" href="/admin">Admin sign in / control center</Link>
           </div>
           <div className="divider" />
           <p className="small muted">CV and cover-letter details remain browser-local unless you explicitly save them. Checkout and payment processing are not enabled in this local build; the account overview below only shows real records returned by ApplyKit’s RLS-protected tables.</p>

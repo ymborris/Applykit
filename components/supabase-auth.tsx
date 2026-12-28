@@ -8,7 +8,7 @@ function errorMessage(caught: unknown) {
   return caught instanceof Error ? caught.message : 'The authentication request could not be completed.';
 }
 
-export function SupabaseAuth() {
+export function SupabaseAuth({ redirectPath = '/account' }: { redirectPath?: string }) {
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(false);
@@ -53,7 +53,7 @@ export function SupabaseAuth() {
       const { data, error: authError } = await client.auth.signUp({
         email: email.trim(),
         password,
-        options: { emailRedirectTo: `${window.location.origin}/account` },
+        options: { emailRedirectTo: `${window.location.origin}${redirectPath}` },
       });
       if (authError) setError(authError.message);
       else if (data.session) setMessage('Account created and signed in.');
@@ -76,28 +76,12 @@ export function SupabaseAuth() {
       const { error: authError } = await client.auth.signInWithOtp({
         email: email.trim(),
         options: {
-          emailRedirectTo: `${window.location.origin}/account`,
+          emailRedirectTo: `${window.location.origin}${redirectPath}`,
           shouldCreateUser: true,
         },
       });
       if (authError) setError(authError.message);
       else setMessage('Check your email for a secure sign-in link. It can also create your account if needed.');
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function signInWithGoogle() {
-    if (!client) return;
-    setBusy(true); setError(''); setMessage('');
-    try {
-      const { error: authError } = await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: `${window.location.origin}/account` },
-      });
-      if (authError) setError(authError.message);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -134,12 +118,11 @@ export function SupabaseAuth() {
       <div className="form-actions">
         <button className="button button-primary" type="button" onClick={signIn} disabled={busy || !email.trim() || password.length < 6}>Sign in</button>
         <button className="button button-secondary" type="button" onClick={signUp} disabled={busy || !email.trim() || password.length < 6}>Create account</button>
-        <button className="button button-secondary" type="button" onClick={signInWithGoogle} disabled={busy}>Continue with Google</button>
       </div>
       <div className="form-actions">
         <button className="button button-secondary" type="button" onClick={sendMagicLink} disabled={busy || !email.trim()}>Email me a sign-in link</button>
       </div>
-      <p className="small muted">Create an account with your email and password, request a passwordless link, or continue with Google. Email confirmation may be required.</p>
+      <p className="small muted">Create an account with your email and password, or request a passwordless link. Email confirmation may be required.</p>
     </div>
   );
 }
