@@ -18,6 +18,8 @@
 
 **Sandbox payment amendment — 2026-12-28:** The founder requested payments and purchase management for the local MVP, including sandbox checkout, purchase history, credit fulfillment, subscriptions, cancellation, and refunds. The implementation is provider-agnostic and uses zero-price sandbox products only: it does not collect card data, make real charges, submit KYC, or enable a live provider. Live provider checkout, production deployment, hosting/DNS changes, MarketLift changes, and PR #1 merge remain separately gated. The payment migration is applied to ApplyKit only; no real founder registration/login or owner assignment has been performed by this work.
 
+**Provider framework implementation — 2026-12-28:** The server-only payment and email frameworks now include provider interfaces, no-network mock implementations, a PayPal Orders API adapter restricted to the PayPal sandbox endpoint, and a Resend REST adapter with an explicit real-send gate. These modules are implemented and tested, but the existing zero-price checkout routes and Supabase Auth email flow have not been switched to them. Live PayPal mode, native PayPal webhook verification, production provider/KYC, and real email delivery remain separately gated; no credentials or production configuration are included.
+
 ## 1. Source of truth and scope
 
 This specification expands the founder's ApplyKit brief, Hosting Amendment 1, Admin Credit Dashboard Amendment 2, and the branch/preview workflow. The founder's brief remains the product source of truth; official government sources control photo requirements.

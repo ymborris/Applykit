@@ -1,0 +1,148 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  getPaymentProvider,
+  getPayPalConfig,
+  PayPalRestProvider,
+} from '@/lib/server/payment-providers';
+import {
+  getEmailConfig,
+  getEmailProvider,
+  MockEmailProvider,
+  ResendEmailProvider,
+} from '@/lib/server/email-providers';
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function asFetch(mock: ReturnType<typeof vi.fn>) {
+  return mock as unknown as typeof fetch;
+}
+
+const checkoutInput = {
+  amount: '9.99',
+  currency: 'usd',
+  reference: 'purchase-1',
+  idempotencyKey: 'checkout-key',
+  returnUrl: 'https://applykit.example/return',
+  cancelUrl: 'https://applykit.example/cancel',
+};
+
+describe('payment provider framework', () => {
+  it('fails closed when live PayPal is requested', () => {
+    expect(() => getPaymentProvider({ PAYMENT_PROVIDER: 'paypal', PAYPAL_MODE: 'live' }))
+      .toThrow('Live PayPal is not enabled');
+  });
+
+  it('uses a no-network mock by default', async () => {
+    const fetchMock = vi.fn();
+    const provider = getPaymentProvider({}, asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    const capture = await provider.captureCheckout({ providerReference: checkout.providerReference });
+    expect(checkout.provider).toBe('sandbox');
+    expect(checkout.checkoutUrl).toBeNull();
+    expect(capture.status).toBe('paid');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('requires sandbox REST credentials without making a request', () => {
+    const fetchMock = vi.fn();
+    expect(() => getPaymentProvider({
+      PAYMENT_PROVIDER: 'paypal',
+      PAYPAL_MODE: 'sandbox',
+      PAYPAL_TRANSPORT: 'rest',
+    }, asFetch(fetchMock))).toThrow('PayPal sandbox credentials are not configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses only PayPal sandbox endpoints for REST orders and capture', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'COMPLETED' }));
+    const config = getPayPalConfig({
+      PAYPAL_MODE: 'sandbox',
+      PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'sandbox-client',
+      PAYPAL_CLIENT_SECRET: 'sandbox-secret',
+    });
+    const provider = new PayPalRestProvider(config, asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    const capture = await provider.captureCheckout({ providerReference: 'ORDER-1' });
+
+    expect(checkout.checkoutUrl).toBe('https://sandbox.paypal.com/approve');
+    expect(capture.status).toBe('paid');
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      'https://api-m.sandbox.paypal.com/v1/oauth2/token',
+      'https://api-m.sandbox.paypal.com/v2/checkout/orders',
+      'https://api-m.sandbox.paypal.com/v2/checkout/orders/ORDER-1/capture',
+    ]);
+    const createInit = fetchMock.mock.calls[1][1] as RequestInit;
+    const body = JSON.parse(createInit.body as string) as { intent: string; purchase_units: Array<{ amount: { currency_code: string; value: string } }> };
+    expect(body.intent).toBe('CAPTURE');
+    expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
+  });
+});
+
+describe('email provider framework', () => {
+  it('uses an in-memory mock by default', async () => {
+    const fetchMock = vi.fn();
+    const provider = getEmailProvider({}, asFetch(fetchMock));
+    expect(provider).toBeInstanceOf(MockEmailProvider);
+    const result = await provider.send({ to: ['user@example.com'], subject: 'Test', text: 'Test' });
+    expect(result.id).toMatch(/^mock_/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not send through Resend unless explicitly enabled', async () => {
+    const fetchMock = vi.fn();
+    const config = getEmailConfig({
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 'test-key',
+      EMAIL_FROM: 'ApplyKit <test@example.com>',
+      ALLOW_EMAIL_SEND: 'false',
+    });
+    const provider = new ResendEmailProvider(config, asFetch(fetchMock));
+    await expect(provider.send({ to: ['user@example.com'], subject: 'Test', text: 'Test' }))
+      .rejects.toThrow('Real email sending is not enabled');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not send when opted in but Resend configuration is missing', async () => {
+    const fetchMock = vi.fn();
+    const provider = getEmailProvider({
+      EMAIL_PROVIDER: 'resend',
+      ALLOW_EMAIL_SEND: 'true',
+    }, asFetch(fetchMock));
+    await expect(provider.send({ to: ['user@example.com'], subject: 'Test', text: 'Test' }))
+      .rejects.toThrow('Resend is not configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses the Resend emails endpoint only after explicit opt-in', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 'email_1' }));
+    const config = getEmailConfig({
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 'test-key',
+      EMAIL_FROM: 'ApplyKit <test@example.com>',
+      ALLOW_EMAIL_SEND: 'true',
+    });
+    const provider = new ResendEmailProvider(config, asFetch(fetchMock));
+    const result = await provider.send({ to: ['user@example.com'], subject: 'Test', html: '<p>Test</p>' });
+    expect(result).toEqual({ id: 'email_1' });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      from: 'ApplyKit <test@example.com>',
+      to: ['user@example.com'],
+      subject: 'Test',
+      html: '<p>Test</p>',
+    });
+  });
+});
