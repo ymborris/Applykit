@@ -1,6 +1,6 @@
 # ApplyKit Netlify environment checklist
 
-Use these names in **Netlify → Site configuration → Environment variables**. Values are intentionally blank here; never paste secrets into Git or chat. `.env.example` contains the same names for local development.
+Use these names in **Netlify → Site configuration → Environment variables**. Values are intentionally blank here; never paste secrets into Git or chat. `.env.example` contains the same names for local development. For optional AI provider keys, fallback behavior, privacy rules, and admin notifications, see [`docs/AI_SETUP.md`](AI_SETUP.md).
 
 ## Ready-to-paste variable list
 
@@ -16,6 +16,14 @@ APPLYKIT_SUPABASE_URL=
 APPLYKIT_SERVICE_ROLE_KEY=
 # Alternative server-only key name; use one service-role variable:
 # SUPABASE_SERVICE_ROLE_KEY=
+
+# Optional server-side AI suggestions (see docs/AI_SETUP.md)
+AI_PROVIDER=auto
+AI_PROVIDER_ORDER=openai,gemini,grok
+AI_AUTO_FALLBACK=true
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+GROK_API_KEY=
 
 # Canonical site origin used for payment return/cancel URLs
 NEXT_PUBLIC_SITE_URL=https://applykit.ymlux.shop
@@ -62,6 +70,8 @@ EMAIL_FROM=
 | `APPLYKIT_SUPABASE_URL` | Required for server API routes unless the browser URL fallback is used | Use the same ApplyKit project URL. |
 | `APPLYKIT_SERVICE_ROLE_KEY` | Required for server API routes | Server-only secret; never use a `NEXT_PUBLIC_*` name. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional alternative | Alternative server-only key name; use one service-role variable. |
+| `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK` | Optional AI configuration | `auto` tries configured providers in order; fallback defaults to true. See `docs/AI_SETUP.md`. |
+| `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY` | Optional, server only | Add only the providers you want to use. ApplyKit discovers an available model from each provider; never use a `NEXT_PUBLIC_*` name. |
 | `NEXT_PUBLIC_SITE_URL` | Optional for local mock; recommended/required for reliable production PayPal redirects | Canonical HTTPS origin, not a path. |
 | `PAYMENT_PROVIDER` | Optional default | `sandbox` is the no-network mock; use `paypal` for PayPal. |
 | `PAYMENT_MODE` | Optional default | `sandbox` or `live`; must match `PAYPAL_MODE` when PayPal is selected. |

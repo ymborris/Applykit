@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ConversionNav } from '@/components/conversion-nav';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { extractPdfText, pdfToImages } from '@/lib/pdf-processor';
 import { pdfToWord } from '@/lib/pdf-word';
@@ -67,13 +68,12 @@ export function PdfUtilityTool({ mode }: { mode: PdfUtilityMode }) {
 
   return (
     <div>
-      <div className="tool-tabs">
+      <ConversionNav active={mode === 'word' ? '/pdf/word' : mode === 'images' ? '/pdf/images' : undefined} />
+      <nav className="tool-tabs" aria-label="More PDF tools">
         <Link className={mode === 'text' ? 'active' : ''} href="/pdf/text">Text</Link>
-        <Link className={mode === 'word' ? 'active' : ''} href="/pdf/word">Word</Link>
-        <Link className={mode === 'images' ? 'active' : ''} href="/pdf/images">Images</Link>
         <Link href="/pdf/ocr">OCR</Link>
         <Link href="/pdf/merge">Merge</Link><Link href="/pdf/split">Split</Link><Link href="/pdf/compress">Rewrite</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link>
-      </div>
+      </nav>
       <div className="grid-2">
         <section className="card">
           <h2>{options.title}</h2>

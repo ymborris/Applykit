@@ -7,6 +7,8 @@ const items = [
   { href: '/image/crop', label: 'Crop' },
   { href: '/image/rotate', label: 'Rotate' },
   { href: '/image/batch', label: 'Batch' },
+  { href: '/image-to-pdf', label: 'Image → PDF' },
+  { href: '/image-to-word', label: 'Image → Word' },
 ];
 
 export function ImageToolNav({ active }: { active: string }) {

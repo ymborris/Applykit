@@ -16,7 +16,10 @@ function pdfSafeText(value: string): string {
     .replace(/[^\x09\x0A\x20-\xFF]/g, '?');
 }
 
-export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-letter'): Promise<Blob> {
+export type ProfilePdfOptions = { template?: 'classic' | 'modern' | 'compact' };
+
+export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-letter', options: ProfilePdfOptions = {}): Promise<Blob> {
+  const template = options.template ?? 'classic';
   const document = await PDFDocument.create();
   document.setTitle(mode === 'cv' ? `${profile.fullName || 'CV'} — ApplyKit` : `Cover letter — ApplyKit`);
   document.setProducer('ApplyKit browser-local document tool');
@@ -24,7 +27,7 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   const pageWidth = 595.28;
   const pageHeight = 841.89;
-  const margin = 52;
+  const margin = template === 'compact' ? 42 : template === 'modern' ? 58 : 52;
   let page = document.addPage([pageWidth, pageHeight]);
   let y = pageHeight - margin;
 
@@ -76,12 +79,12 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
     const isName = index === 0 && Boolean(profile.fullName);
     const isSection = /^(PROFILE|EXPERIENCE|SKILLS|EDUCATION|Re:)/.test(line);
     if (isName) {
-      writeLine(line, 25, true, ink, 8);
+      writeLine(line, template === 'modern' ? 28 : template === 'compact' ? 22 : 25, true, ink, 8);
     } else if (isSection && line === line.toUpperCase()) {
-      y -= 5;
-      writeLine(line, 10, true, muted, 5);
-    } else if (index === 1 && mode === 'cv' && profile.headline) {
-      writeLine(line, 13, false, muted, 7);
+      y -= template === 'compact' ? 2 : 5;
+      writeLine(line, template === 'modern' ? 11 : 10, true, muted, 5);
+    } else if (index === 1 && mode === 'cv' && (profile.headline || profile.profession)) {
+      writeLine(line, template === 'modern' ? 14 : 13, false, muted, 7);
     } else {
       writeParagraph(line, 11, 5);
     }

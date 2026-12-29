@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from '@/components/icons';
 
 const links = [
   { href: '/passport-photo-maker', label: 'Passport Photo' },
@@ -14,7 +15,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="container header-inner">
         <Link href="/" className="brand" aria-label="ApplyKit home">
-          <span className="brand-mark" aria-hidden="true">AK</span>
+          <span className="brand-mark" aria-hidden="true"><Icon name="logo" /></span>
           <span>ApplyKit</span>
         </Link>
         <nav className="main-nav" aria-label="Main navigation">

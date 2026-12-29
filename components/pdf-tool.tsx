@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ConversionNav } from '@/components/conversion-nav';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { fileNameWithoutExtension } from '@/lib/format';
 import { extractPdfPages, imagesToPdf, mergePdfs, rewritePdf } from '@/lib/pdf';
@@ -56,7 +57,8 @@ export function PdfTool({ mode }: { mode: PdfToolMode }) {
 
   return (
     <div>
-      <div className="tool-tabs"><Link href="/image-to-pdf">Images to PDF</Link><Link className={mode === 'merge' ? 'active' : ''} href="/pdf/merge">Merge</Link><Link className={mode === 'split' ? 'active' : ''} href="/pdf/split">Split</Link><Link className={mode === 'compress' ? 'active' : ''} href="/pdf/compress">Rewrite</Link><Link href="/pdf/text">Text</Link><Link href="/pdf/word">Word</Link><Link href="/pdf/images">Images</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/ocr">OCR</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link></div>
+      <ConversionNav active={mode === 'images' ? '/image-to-pdf' : undefined} />
+      <nav className="tool-tabs" aria-label="More PDF tools"><Link className={mode === 'merge' ? 'active' : ''} href="/pdf/merge">Merge</Link><Link className={mode === 'split' ? 'active' : ''} href="/pdf/split">Split</Link><Link className={mode === 'compress' ? 'active' : ''} href="/pdf/compress">Rewrite</Link><Link href="/pdf/text">Text</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/ocr">OCR</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link></nav>
     <div className="grid-2">
       <section className="card">
         <h2>{options.title}</h2>

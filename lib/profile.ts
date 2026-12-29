@@ -3,6 +3,7 @@ export type Profile = {
   email: string;
   phone: string;
   location: string;
+  profession: string;
   headline: string;
   summary: string;
   experience: string;
@@ -18,6 +19,7 @@ export const emptyProfile: Profile = {
   email: '',
   phone: '',
   location: '',
+  profession: '',
   headline: '',
   summary: '',
   experience: '',
@@ -27,6 +29,23 @@ export const emptyProfile: Profile = {
   company: '',
   coverLetter: '',
 };
+
+/**
+ * Keep directly imported text marked until the user clears and re-enters it,
+ * or explicitly applies a reviewed AI suggestion. Ordinary edits can still
+ * contain uploaded content and therefore remain excluded from AI context.
+ */
+export function importedFieldsAfterEdit(
+  current: ReadonlySet<keyof Profile>,
+  field: keyof Profile,
+  value: string,
+  reviewedAi = false,
+): Set<keyof Profile> {
+  const next = new Set(current);
+  if (!next.has(field) || (!reviewedAi && value.trim())) return next;
+  next.delete(field);
+  return next;
+}
 
 export function profileToText(profile: Profile, mode: 'cv' | 'cover-letter'): string {
   const contact = [profile.email, profile.phone, profile.location].filter(Boolean).join(' · ');
@@ -40,9 +59,11 @@ export function profileToText(profile: Profile, mode: 'cv' | 'cover-letter'): st
       profile.coverLetter || profile.summary || 'Write your cover letter here.',
     ].filter((line, index) => line || index < 4).join('\n');
   }
+  const secondaryProfession = profile.profession && profile.profession !== profile.headline ? profile.profession : '';
   return [
     profile.fullName || 'Your name',
-    profile.headline,
+    profile.headline || profile.profession,
+    secondaryProfession,
     contact,
     '',
     profile.summary && `PROFILE\n${profile.summary}`,

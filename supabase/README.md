@@ -31,6 +31,10 @@ Applied to ApplyKit only:
 6. `20261228000005_provider_checkout` — provider order/approval/capture references, idempotent provider checkout, and receipt tracking; all new functions are service-role-only (remote version `20261228200442`).
 7. `20261228000006_pricing_ledger_fulfillment` — immutable order snapshots, verified fulfillment, download reservation/release, hardened idempotency, and inactive pricing anchors (remote version `20261229005140`). Local disposable-PostgreSQL integration checks passed 17/17; remote read-only checks confirmed the schema and inactive anchors, not a remote end-to-end payment test.
 
+Local pending, not applied remotely in the current work session:
+
+- `20261228000007_ai_suggestions_admin.sql` — optional AI provider health events and manual Netlify budget fields for the admin dashboard. Apply to ApplyKit only after separate remote-migration approval. See `docs/AI_SETUP.md`.
+
 The current ApplyKit project has the founder email configured privately. It still has zero auth users and zero admin rows until the founder completes real email/password registration and confirmation.
 
 The migration files are in `migrations/`. Do not run them against MarketLift or any other project.

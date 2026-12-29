@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { Document, Packer, Paragraph, TextRun } from 'docx';
 
 async function samplePdf() {
   const document = await PDFDocument.create();
@@ -26,6 +27,16 @@ async function samplePng(page: Page) {
   return Buffer.from(encoded, 'base64');
 }
 
+async function sampleDocx() {
+  const document = new Document({
+    sections: [{ properties: {}, children: [
+      new Paragraph({ children: [new TextRun('ApplyKit browser DOCX test')] }),
+      new Paragraph({ children: [new TextRun('Second converted paragraph')] }),
+    ] }],
+  });
+  return Buffer.from(await (await Packer.toBlob(document)).arrayBuffer());
+}
+
 async function uploadPdf(page: Page, bytes: Buffer) {
   await page.locator('input[type=file][accept*="pdf"]').setInputFiles({
     name: 'sample.pdf', mimeType: 'application/pdf', buffer: bytes,
@@ -47,6 +58,7 @@ test('public tool routes render without browser errors', async ({ page }) => {
   for (const route of [
     '/', '/pdf/ocr', '/pdf/redact', '/pdf/rotate', '/pdf/organize',
     '/pdf/watermark', '/pdf/page-numbers', '/image/crop', '/image/rotate', '/image/batch', '/billing',
+    '/word-to-pdf', '/pdf/word', '/image-to-word', '/word-to-image', '/cv-maker', '/cover-letter-maker',
   ]) {
     const response = await page.goto(route);
     expect(response?.ok(), route).toBeTruthy();
@@ -158,6 +170,86 @@ test('PDF signing is clearly a visible stamp, not certificate signing', async ({
   const { download: file, bytes } = await download(page, 'Download PDF');
   expect(file.suggestedFilename()).toBe('sample-signed.pdf');
   expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+});
+
+test('browser DOCX conversion processes and downloads a readable PDF', async ({ page }) => {
+  await page.goto('/word-to-pdf');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await sampleDocx(),
+  });
+  await page.getByRole('button', { name: 'Convert Word to PDF', exact: true }).click();
+  await expect(page.getByText('Preview', { exact: true })).toBeVisible();
+  await expect(page.getByText('ApplyKit browser DOCX test', { exact: false })).toBeVisible();
+  const { download: file, bytes } = await download(page, 'Download PDF');
+  expect(file.suggestedFilename()).toBe('sample.pdf');
+  const output = await PDFDocument.load(bytes);
+  expect(output.getPageCount()).toBeGreaterThan(0);
+});
+
+test('reciprocal image/PDF and PDF/Word routes produce valid downloads', async ({ page }) => {
+  const image = await samplePng(page);
+  await page.goto('/image-to-pdf');
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: image });
+  await page.getByRole('button', { name: 'Create PDF', exact: true }).click();
+  const pdfDownload = await download(page, 'Download PDF');
+  expect((await PDFDocument.load(pdfDownload.bytes)).getPageCount()).toBe(1);
+
+  await page.goto('/pdf/images');
+  await uploadPdf(page, await samplePdf());
+  await page.getByRole('button', { name: 'Create page-image ZIP', exact: true }).click();
+  const imageDownload = await download(page, 'Download ZIP');
+  const imagesZip = await JSZip.loadAsync(imageDownload.bytes);
+  expect(Object.keys(imagesZip.files).some((name) => name.endsWith('.png'))).toBe(true);
+
+  await page.goto('/pdf/word');
+  await uploadPdf(page, await samplePdf());
+  await page.getByRole('button', { name: 'Create Word document', exact: true }).click();
+  const wordDownload = await download(page, 'Download DOCX');
+  const wordZip = await JSZip.loadAsync(wordDownload.bytes);
+  expect(await wordZip.file('word/document.xml')?.async('string')).toContain('ApplyKit OCR smoke test');
+});
+
+test('Word to image creates a reviewable page-image ZIP', async ({ page }) => {
+  await page.goto('/word-to-image');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await sampleDocx(),
+  });
+  await page.getByRole('button', { name: 'Convert Word to images', exact: true }).click();
+  await expect(page.getByText('The output is packaged as a ZIP. Extract it and review every page image before sharing.', { exact: true })).toBeVisible();
+  const { bytes } = await download(page, 'Download ZIP');
+  const zip = await JSZip.loadAsync(bytes);
+  expect(Object.keys(zip.files).some((name) => name.endsWith('.png'))).toBe(true);
+});
+
+test('image conversion and document upload remain local and reviewable', async ({ page }) => {
+  const externalRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (/^https?:/i.test(url) && !url.startsWith('http://127.0.0.1:3000/') && !url.startsWith('http://localhost:3000/')) externalRequests.push(url);
+  });
+  await page.goto('/cv-maker');
+  await expect(page.getByText('Upload documents to review', { exact: true })).toBeVisible();
+  const image = await samplePng(page);
+  await page.locator('input[type=file]').setInputFiles({ name: 'profile.png', mimeType: 'image/png', buffer: image });
+  await expect(page.getByText('1 document selected', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Extract text locally', exact: true })).toBeEnabled();
+  expect(externalRequests).toEqual([]);
+  await page.goto('/image-to-word');
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: image });
+  await page.getByRole('button', { name: 'Convert image to DOCX', exact: true }).click();
+  const { download: file, bytes } = await download(page, 'Download DOCX');
+  expect(file.suggestedFilename()).toBe('sample.docx');
+  const zip = await JSZip.loadAsync(bytes);
+  expect(zip.file('[Content_Types].xml')).not.toBeNull();
+  expect(Object.keys(zip.files).some((name) => name.startsWith('word/media/'))).toBe(true);
+  expect(externalRequests).toEqual([]);
+});
+
+test('AI suggestions reject an unauthenticated request', async ({ request }) => {
+  const response = await request.post('/api/ai/suggest', {
+    data: { mode: 'cv', field: 'summary', profession: 'Accountant' },
+  });
+  expect(response.status()).toBe(401);
 });
 
 test('download authorization rejects an unauthenticated request', async ({ request }) => {
