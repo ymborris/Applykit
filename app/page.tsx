@@ -28,7 +28,7 @@ const suites: Array<{ title: string; text: string; href: string; action: string;
   },
   {
     title: 'Image Suite',
-    text: 'Convert, resize, crop, rotate, and compress images locally. Manual solid-color background removal is available; AI subject removal remains gated.',
+    text: 'Convert, resize, crop, rotate, and compress images locally. Manual solid-color background removal and uniform-border auto-crop are available.',
     href: '/image/converter',
     action: 'Open image tools',
     tone: 'orange',
@@ -68,7 +68,7 @@ const moreTools = [
   { href: '/image/batch', label: 'Batch Images', text: 'Resize, crop, convert, or rotate up to 20 images into a ZIP.' },
   { href: '/pdf/protect', label: 'Protect PDF', text: 'AES-256 password protection and reader permissions.' },
   { href: '/pdf/sign', label: 'Sign PDF', text: 'Add a clearly labelled visible signature stamp.' },
-  { href: '/brand-kit', label: 'Brand Kit', text: 'Export your own brand details, CSS, and logo.' },
+  { href: '/brand-kit', label: 'Brand Kit', text: 'Export your logo, favicon, brand details, colors, CSS, and editable assets.' },
 ];
 
 export default function HomePage() {

@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { AiSuggestion } from '@/components/ai-suggestion';
 import { Icon } from '@/components/icons';
+import { CvDocumentPreview } from '@/components/cv-document-preview';
 import { createProfilePdf } from '@/lib/document-pdf';
+import { cvSampleProfile, profileHasContent } from '@/lib/cv-document';
 import { downloadBlob } from '@/lib/image';
 import { emptyProfile, importedFieldsAfterEdit, profileToText, type Profile } from '@/lib/profile';
 import { isCvTemplate, modernCvTemplates, type CvTemplate } from '@/lib/cv-templates';
@@ -139,7 +141,7 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
         <div className="card-heading-row"><div><span className="eyebrow">CHOOSE YOUR LAYOUT</span><h2>Four modern CV templates</h2></div><Icon name="template" className="card-heading-icon" /></div>
         <p className="small">Preview a style before uploading a document or creating your CV. Your selection also applies to the live preview and PDF.</p>
         <div className="cv-template-grid">{modernCvTemplates.map((item) => <button type="button" className={`cv-template-card ${template === item.id ? 'active' : ''}`} key={item.id} aria-pressed={template === item.id} onClick={() => { setTemplate(item.id); setSaved(false); }}>
-          <span className={`cv-template-mini ${item.layout}`} aria-hidden="true"><span /><span /><span /><span /></span>
+          <CvDocumentPreview profile={profileHasContent(profile) ? profile : cvSampleProfile} template={item.id} mini />
           <strong>{item.name}</strong><small>{item.description}</small>
         </button>)}</div>
       </section> : null}
@@ -201,7 +203,9 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
         <section className="card preview-card">
           <div className="card-heading-row"><div><span className="eyebrow">LIVE PREVIEW</span><h2>Document preview</h2></div><Icon name="file" className="card-heading-icon" /></div>
           <p className="small">Review the text before downloading. The PDF is generated locally.</p>
-          <div className={`document-preview ${mode === 'cv' ? `cv-preview template-${template}` : ''}`}>{profileToText(profile, mode) || 'Start entering your details to see a preview.'}</div>
+          <div className={`document-preview ${mode === 'cv' ? 'cv-preview' : ''}`}>{mode === 'cv'
+            ? <CvDocumentPreview profile={profile} template={template} />
+            : profileToText(profile, mode) || 'Start entering your details to see a preview.'}</div>
         </section>
       </div>
     </div>

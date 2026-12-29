@@ -4,26 +4,28 @@ import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 
-async function samplePdf() {
+async function samplePdf(pageCount = 1) {
   const document = await PDFDocument.create();
-  const page = document.addPage([400, 200]);
   const font = await document.embedFont(StandardFonts.Helvetica);
-  page.drawText('ApplyKit OCR smoke test', { x: 30, y: 100, size: 24, font });
+  for (let index = 0; index < pageCount; index += 1) {
+    const page = document.addPage([300 + index, 400 + index]);
+    page.drawText(index === 0 ? 'ApplyKit OCR smoke test' : `ApplyKit page ${index + 1}`, { x: 30, y: 100, size: 24, font });
+  }
   return Buffer.from(await document.save());
 }
 
-async function samplePng(page: Page) {
-  const encoded = await page.evaluate(() => {
+async function samplePng(page: Page, width = 200, height = 100) {
+  const encoded = await page.evaluate(({ width, height }) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 200;
-    canvas.height = 100;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext('2d')!;
     context.fillStyle = 'white';
-    context.fillRect(0, 0, 200, 100);
+    context.fillRect(0, 0, width, height);
     context.fillStyle = 'black';
-    context.fillRect(20, 20, 100, 50);
+    context.fillRect(20, 20, Math.min(100, width - 20), Math.min(50, height - 20));
     return canvas.toDataURL('image/png').split(',')[1];
-  });
+  }, { width, height });
   return Buffer.from(encoded, 'base64');
 }
 
@@ -75,6 +77,11 @@ test('public tool routes render without browser errors', async ({ page }) => {
     expect(response?.ok(), route).toBeTruthy();
     await expect(page.locator('h1').first()).toBeVisible();
   }
+  const homeLink = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Home', exact: true });
+  await expect(homeLink).toBeVisible();
+  await expect(homeLink).toHaveAttribute('href', '/');
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(homeLink).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -90,6 +97,21 @@ test('PDF rotation produces a rotated downloadable PDF', async ({ page }) => {
   const output = await PDFDocument.load(bytes);
   expect(output.getPageCount()).toBe(1);
   expect(output.getPage(0).getRotation().angle).toBe(90);
+});
+
+test('organizing PDF pages preserves orientation by default', async ({ page }) => {
+  await page.goto('/pdf/organize');
+  await uploadPdf(page, await samplePdf(2));
+  await expect(page.locator('#pdf-rotation')).toHaveValue('0');
+  await page.locator('#page-sequence').fill('2,1');
+  await page.getByRole('button', { name: 'Organize PDF pages', exact: true }).click();
+  await expect(page.getByText('Ready to download', { exact: true })).toBeVisible();
+  const { bytes } = await download(page, 'Download PDF');
+  const output = await PDFDocument.load(bytes);
+  expect(output.getPage(0).getRotation().angle).toBe(0);
+  expect(output.getPage(1).getRotation().angle).toBe(0);
+  expect(output.getPage(0).getSize()).toEqual({ width: 301, height: 401 });
+  expect(output.getPage(1).getSize()).toEqual({ width: 300, height: 400 });
 });
 
 test('permanent redaction produces a new image-only PDF', async ({ page }) => {
@@ -118,6 +140,83 @@ test('image crop honors percentages and downloads the result', async ({ page }) 
   await expect(page.getByText('100 × 50 px', { exact: false })).toBeVisible();
   const { download: file } = await download(page, 'Download result');
   expect(file.suggestedFilename()).toBe('sample-cropped.png');
+});
+
+test('box and highlight crop overlays stay aligned and support moving', async ({ page }) => {
+  await page.goto('/image/crop');
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: await samplePng(page) });
+  const stage = page.locator('.image-edit-stage');
+  const selection = page.locator('.crop-selection');
+  await expect(stage).toBeVisible();
+  await expect(selection).toBeVisible();
+
+  async function expectAligned() {
+    const stageBox = await stage.boundingBox();
+    const selectionBox = await selection.boundingBox();
+    if (!stageBox || !selectionBox) throw new Error('Crop boxes must have layout bounds');
+    const x = Number(await page.locator('#crop-x').inputValue());
+    const y = Number(await page.locator('#crop-y').inputValue());
+    const width = Number(await page.locator('#crop-width').inputValue());
+    const height = Number(await page.locator('#crop-height').inputValue());
+    expect(selectionBox.x).toBeCloseTo(stageBox.x + stageBox.width * x / 100, 0);
+    expect(selectionBox.y).toBeCloseTo(stageBox.y + stageBox.height * y / 100, 0);
+    expect(selectionBox.width).toBeCloseTo(stageBox.width * width / 100, 0);
+    expect(selectionBox.height).toBeCloseTo(stageBox.height * height / 100, 0);
+  }
+
+  await expectAligned();
+  const originalWidth = await page.locator('#crop-width').inputValue();
+  const originalHeight = await page.locator('#crop-height').inputValue();
+  const originalX = await page.locator('#crop-x').inputValue();
+  const slider = page.locator('#image-preview-size');
+  await slider.focus();
+  await slider.press('Home');
+  for (let index = 0; index < 10; index += 1) await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('50');
+  await expectAligned();
+
+  await selection.scrollIntoViewIfNeeded();
+  const box = await selection.boundingBox();
+  if (!box) throw new Error('Crop selection has no bounds');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10, { steps: 4 });
+  await page.mouse.up();
+  expect(await page.locator('#crop-x').inputValue()).not.toBe(originalX);
+  expect(await page.locator('#crop-width').inputValue()).toBe(originalWidth);
+  expect(await page.locator('#crop-height').inputValue()).toBe(originalHeight);
+  await expectAligned();
+
+  await page.locator('#crop-method').selectOption('highlight');
+  await expect(page.locator('.image-edit-preview')).toHaveClass(/crop-highlight/);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await expectAligned();
+});
+
+test('crop dragging can continue toward off-screen image content', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.goto('/image/crop');
+  await page.locator('input[type=file]').setInputFiles({ name: 'tall.png', mimeType: 'image/png', buffer: await samplePng(page, 200, 500) });
+  const selection = page.locator('.crop-selection');
+  await expect(selection).toBeVisible();
+  await selection.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await page.evaluate(() => window.scrollBy(0, -100));
+  const box = await selection.boundingBox();
+  if (!box) throw new Error('Crop selection has no bounds');
+  const visibleTop = Math.max(0, box.y);
+  const visibleBottom = Math.min(600, box.y + box.height);
+  const startX = box.x + box.width / 2;
+  const startY = (visibleTop + visibleBottom) / 2;
+  const beforeY = Number(await page.locator('#crop-y').inputValue());
+  const beforeScroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, 590, { steps: 3 });
+  await page.mouse.move(startX, 750, { steps: 3 });
+  await page.mouse.up();
+  expect(Number(await page.locator('#crop-y').inputValue())).toBeGreaterThan(beforeY);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(beforeScroll);
 });
 
 test('batch image crop packages both outputs and a README', async ({ page }) => {
@@ -216,12 +315,43 @@ test('US photo preset checks numbers and recovers from automatic estimation with
   expect(externalRequests).toEqual([]);
 });
 
-test('background removal keeps the AI gate and offers reviewed local color removal', async ({ page }) => {
+test('background removal offers reviewed local color removal without an AI gate', async ({ page }) => {
   await page.goto('/background-remover');
-  await expect(page.getByText('AI background-removal gate remains', { exact: true })).toBeVisible();
+  await expect(page.getByText('Local background tools', { exact: true })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('AI background-removal gate remains');
   await expect(page.locator('input[type=file]')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Remove selected background color', exact: true })).toBeDisabled();
-  await expect(page.getByText('No automatic AI subject-removal model is approved.', { exact: false })).toBeVisible();
+  const button = page.getByRole('button', { name: 'Remove selected background color', exact: true });
+  await expect(button).toBeDisabled();
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: await samplePng(page) });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(page.getByText('Solid-color background removed locally. Review the transparent edges before downloading.', { exact: true })).toBeVisible();
+});
+
+test('Brand Kit previews the logo and exports complete local assets', async ({ page }) => {
+  await page.goto('/brand-kit');
+  await page.locator('#brand-name').fill('Example Shop');
+  await page.locator('#brand-primary').fill('#112233');
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: await samplePng(page) });
+  await expect(page.getByAltText('Brand logo preview')).toBeVisible();
+  await expect(page.getByAltText('Favicon preview')).toBeVisible();
+  const { bytes } = await download(page, 'Download Brand Kit ZIP');
+  const zip = await JSZip.loadAsync(bytes);
+  for (const name of ['logo/sample.png', 'logo/brand-mark.svg', 'favicon.ico', 'favicon.png', 'favicon/favicon.ico', 'favicon/favicon.png', 'favicon/favicon.svg', 'brand.css', 'colors.json', 'brand.json', 'README.txt']) {
+    expect(zip.file(name), name).not.toBeNull();
+  }
+  const png = await zip.file('favicon/favicon.png')!.async('uint8array');
+  expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  const dimensions = await page.evaluate(async (encoded) => {
+    const response = await fetch(`data:image/png;base64,${encoded}`);
+    const bitmap = await createImageBitmap(await response.blob());
+    return { width: bitmap.width, height: bitmap.height };
+  }, Buffer.from(png).toString('base64'));
+  expect(dimensions).toEqual({ width: 64, height: 64 });
+  const ico = await zip.file('favicon.ico')!.async('uint8array');
+  expect(ico[2]).toBe(1);
+  expect(ico[6]).toBe(64);
+  expect(Array.from(ico.slice(22, 30))).toEqual(Array.from(png.slice(0, 8)));
 });
 
 test('PDF signing is clearly a visible stamp, not certificate signing', async ({ page }) => {
@@ -306,6 +436,26 @@ test('image conversion and document upload remain local and reviewable', async (
   expect(zip.file('[Content_Types].xml')).not.toBeNull();
   expect(Object.keys(zip.files).some((name) => name.startsWith('word/media/'))).toBe(true);
   expect(externalRequests).toEqual([]);
+});
+
+test('CV template cards and live preview use the same profile content', async ({ page }) => {
+  await page.goto('/cv-maker');
+  await page.getByLabel('Full name', { exact: true }).fill('Ada Lovelace');
+  await page.getByLabel('Professional headline', { exact: true }).fill('Computational pioneer');
+  await page.getByLabel('Profile summary', { exact: true }).fill('A profile used to verify the shared CV layout.');
+  const cards = page.locator('.cv-template-card');
+  await expect(cards).toHaveCount(4);
+  await expect(page.locator('.cv-document-mini')).toHaveCount(4);
+  await expect(cards.first()).toContainText('Ada Lovelace');
+  await expect(cards.first()).toContainText('Computational pioneer');
+  await cards.nth(1).click();
+  await expect(page.locator('#cv-template')).toHaveValue('modern-sidebar');
+  const livePreview = page.locator('.cv-preview .cv-document');
+  await expect(livePreview).toHaveAttribute('data-cv-template', 'modern-sidebar');
+  await expect(livePreview).toContainText('Ada Lovelace');
+  await expect(livePreview).toContainText('A profile used to verify the shared CV layout.');
+  const { bytes } = await download(page, 'Download PDF');
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(0);
 });
 
 test('AI suggestions reject an unauthenticated request', async ({ request }) => {

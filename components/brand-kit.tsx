@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import {
+  brandMarkSvg,
   brandToCss,
   createBrandKitZip,
   defaultBrandProfile,
@@ -16,9 +17,17 @@ const storageKey = 'applykit-brand-kit-v1';
 export function BrandKit() {
   const [profile, setProfile] = useState<BrandProfile>(defaultBrandProfile);
   const [logo, setLogo] = useState<File | null>(null);
+  const [logoUrl, setLogoUrl] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!logo) { setLogoUrl(''); return; }
+    const url = URL.createObjectURL(logo);
+    setLogoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logo]);
 
   useEffect(() => {
     try {
@@ -79,18 +88,27 @@ export function BrandKit() {
         </div>
         <div className="field"><label htmlFor="brand-website">Website</label><input id="brand-website" type="url" value={profile.website} onChange={(event) => update('website', event.target.value)} placeholder="https://…" /></div>
         <div className="field"><label htmlFor="brand-email">Contact email</label><input id="brand-email" type="email" value={profile.email} onChange={(event) => update('email', event.target.value)} /></div>
-        <label className="upload-zone"><strong>{logo ? logo.name : 'Choose your own logo (optional)'}</strong><span>Include a logo you own or have permission to use</span><input type="file" accept="image/*" onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
-        {logo ? <p className="small muted">{formatBytes(logo.size)} · included only when you create the ZIP</p> : null}
+        <label className="upload-zone"><strong>{logo ? logo.name : 'Choose your own logo (optional)'}</strong><span>Include a logo you own or have permission to use. A generated mark and favicon are included either way.</span><input type="file" accept="image/*" onChange={(event) => { setLogo(event.target.files?.[0] ?? null); setError(''); setNotice(''); }} /></label>
+        {logo ? <p className="small muted">{formatBytes(logo.size)} · the original is included in the ZIP</p> : null}
         {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
         {notice ? <div className="notice notice-success" role="status">{notice}</div> : null}
         <div className="form-actions"><button className="button button-secondary" type="button" onClick={save} disabled={!loaded}>Save locally</button><button className="button button-primary" type="button" onClick={download}>{`Download Brand Kit ZIP`}</button><button className="button button-secondary" type="button" onClick={downloadCss}>Download CSS</button></div>
       </section>
       <section className="card">
         <h2>Brand preview</h2>
-        <div className="preview-wrap" style={{ display: 'block', background: profile.secondaryColor, color: '#fff' }}>
+        <div className="brand-asset-previews">
+          <div className="brand-asset-preview"><h3>Logo</h3><div className="brand-logo-preview">{logoUrl
+            ? <img src={logoUrl} alt="Brand logo preview" />
+            : <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(brandMarkSvg(profile))}`} alt="Generated brand mark preview" />}</div><small>{logo ? logo.name : 'Generated SVG starting mark'}</small></div>
+          <div className="brand-asset-preview"><h3>Favicon</h3><div className="brand-favicon-preview">{logoUrl
+            ? <img src={logoUrl} alt="Favicon preview" />
+            : <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(brandMarkSvg(profile))}`} alt="Favicon preview" />}</div><small>PNG and ICO in the ZIP</small></div>
+        </div>
+        <div className="preview-wrap brand-preview" style={{ display: 'block', background: profile.secondaryColor, color: '#fff' }}>
           <div style={{ padding: 28 }}><strong style={{ fontSize: 26 }}>{profile.name || 'Your brand'}</strong><p style={{ color: 'inherit', marginTop: 12 }}>{profile.tagline || 'Your tagline'}</p><span style={{ display: 'inline-block', padding: '8px 12px', borderRadius: 8, background: profile.primaryColor }}>{profile.website || 'Your website'}</span></div>
         </div>
-        <div className="notice notice-primary" style={{ marginTop: 16 }}><strong>Your assets, your rights</strong><p className="small">Use only logos and imagery you own or are licensed to use. ApplyKit does not supply stock media or generate AI listing copy.</p></div>
+        <div className="brand-color-swatches" aria-label="Brand color palette"><span style={{ background: profile.primaryColor }}><small>Primary<br />{profile.primaryColor}</small></span><span style={{ background: profile.secondaryColor }}><small>Secondary<br />{profile.secondaryColor}</small></span></div>
+        <div className="notice notice-primary" style={{ marginTop: 16 }}><strong>Complete local asset pack</strong><p className="small">The ZIP contains your original logo when supplied, an SVG brand mark, PNG and ICO favicons, an SVG favicon, color tokens, CSS, brand metadata, and usage notes. Use only assets you own or are licensed to use.</p></div>
       </section>
     </div>
   );

@@ -72,4 +72,4 @@ The founder email is stored only in the private `public.app_settings` table in t
 
 Visitors using any other email receive ordinary accounts and cannot claim owner access. If an owner already exists, the trigger does not replace it.
 
-Owner access is highest privilege, but it does not bypass official-source verification, background-model approval, production payments, deployment credits, or production MVP approval. No owner email or UUID is hardcoded in the repository.
+Owner access is highest privilege, but it does not bypass official-source verification, production payments, deployment credits, or production MVP approval. No owner email or UUID is hardcoded in the repository.

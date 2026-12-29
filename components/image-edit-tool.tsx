@@ -12,6 +12,15 @@ import {
 
 export type ImageEditMode = 'crop' | 'rotate' | 'batch';
 type CropMode = 'numeric' | 'box' | 'highlight';
+type CropDrag = {
+  mode: 'draw' | 'move';
+  pointerX: number;
+  pointerY: number;
+  cropX: number;
+  cropY: number;
+  width: number;
+  height: number;
+};
 
 function clamp(value: number, min = 0, max = 100) {
   return Math.max(min, Math.min(max, value));
@@ -23,6 +32,7 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
   const [resultUrl, setResultUrl] = useState('');
   const [result, setResult] = useState<Blob | null>(null);
   const [resultMeta, setResultMeta] = useState('');
+  const [previewZoom, setPreviewZoom] = useState(100);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [crop, setCrop] = useState({ x: '10', y: '10', width: '80', height: '80' });
@@ -39,7 +49,8 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
   const [batchFormat, setBatchFormat] = useState<ImageFormat>('image/jpeg');
   const [batchQuality, setBatchQuality] = useState('85');
   const [batchAngle, setBatchAngle] = useState('90');
-  const cropDrag = useRef<{ x: number; y: number } | null>(null);
+  const cropDrag = useRef<CropDrag | null>(null);
+  const imageBoxRef = useRef<HTMLDivElement>(null);
   const rotationDrag = useRef(false);
   const cropEnabled = mode === 'crop' || (mode === 'batch' && batchAction === 'crop');
   const rotationEnabled = mode === 'rotate' || (mode === 'batch' && batchAction === 'rotate');
@@ -62,7 +73,7 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
 
   function chooseFiles(selected: FileList | null) {
     const next = Array.from(selected ?? []);
-    setError(''); setResult(null); setResultMeta('');
+    setError(''); setResult(null); setResultMeta(''); setPreviewZoom(100);
     if (mode === 'batch') {
       if (next.length > 20) { setFiles([]); setError('Choose up to 20 images.'); return; }
       setFiles(next);
@@ -97,8 +108,9 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
     setError(''); setAspect('custom'); centeredCrop(ratioWidth, ratioHeight);
   }
 
-  function cropPoint(event: ReactPointerEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
+  function imagePoint(event: ReactPointerEvent<HTMLDivElement>) {
+    const rect = imageBoxRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
     return {
       x: clamp((event.clientX - rect.left) / Math.max(1, rect.width) * 100),
       y: clamp((event.clientY - rect.top) / Math.max(1, rect.height) * 100),
@@ -107,29 +119,80 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
 
   function startCrop(event: ReactPointerEvent<HTMLDivElement>) {
     if (!cropEnabled || cropMode === 'numeric') return;
+    if (event.button !== 0) return;
     event.preventDefault();
-    const point = cropPoint(event);
-    cropDrag.current = point;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const stage = event.currentTarget;
+    const point = imagePoint(event);
+    const current = clamp(Number(crop.x) || 0);
+    const currentY = clamp(Number(crop.y) || 0);
+    const currentWidth = clamp(Number(crop.width) || 1, 1);
+    const currentHeight = clamp(Number(crop.height) || 1, 1);
+    const inside = Boolean((event.target as HTMLElement).closest('[data-crop-handle]')) || (
+      point.x >= current && point.y >= currentY && point.x <= current + currentWidth && point.y <= currentY + currentHeight
+    );
+    cropDrag.current = {
+      mode: inside ? 'move' : 'draw',
+      pointerX: point.x,
+      pointerY: point.y,
+      cropX: current,
+      cropY: currentY,
+      width: Math.min(currentWidth, 100 - current),
+      height: Math.min(currentHeight, 100 - currentY),
+    };
+    stage.setPointerCapture(event.pointerId);
+    if (inside) return;
     setCrop({ x: String(point.x), y: String(point.y), width: '0', height: '0' });
   }
 
-  function moveCrop(event: ReactPointerEvent<HTMLDivElement>) {
+  function autoScrollCrop(event: ReactPointerEvent<HTMLDivElement>) {
+    const view = event.currentTarget.ownerDocument.defaultView;
+    if (!view) return;
+    const margin = 64;
+    let left = 0;
+    let top = 0;
+    if (event.clientX < margin) left = -Math.ceil((margin - event.clientX) / 3);
+    else if (event.clientX > view.innerWidth - margin) left = Math.ceil((event.clientX - view.innerWidth + margin) / 3);
+    if (event.clientY < margin) top = -Math.ceil((margin - event.clientY) / 3);
+    else if (event.clientY > view.innerHeight - margin) top = Math.ceil((event.clientY - view.innerHeight + margin) / 3);
+    if (left || top) {
+      const root = view.document.documentElement;
+      const previousScrollBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      try { view.scrollBy({ left, top, behavior: 'auto' }); }
+      finally { root.style.scrollBehavior = previousScrollBehavior; }
+    }
+  }
+
+  function moveCrop(event: ReactPointerEvent<HTMLDivElement>, final = false) {
     const start = cropDrag.current;
     if (!start) return;
-    const point = cropPoint(event);
-    const x = Math.min(start.x, point.x);
-    const y = Math.min(start.y, point.y);
-    setCrop({ x: String(x), y: String(y), width: String(Math.abs(point.x - start.x)), height: String(Math.abs(point.y - start.y)) });
+    autoScrollCrop(event);
+    const rect = imageBoxRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const pointerX = clamp((event.clientX - rect.left) / Math.max(1, rect.width) * 100);
+    const pointerY = clamp((event.clientY - rect.top) / Math.max(1, rect.height) * 100);
+    if (start.mode === 'move') {
+      const deltaX = pointerX - start.pointerX;
+      const deltaY = pointerY - start.pointerY;
+      const width = start.width;
+      const height = start.height;
+      setCrop({
+        x: String(clamp(start.cropX + deltaX, 0, 100 - width)),
+        y: String(clamp(start.cropY + deltaY, 0, 100 - height)),
+        width: String(width), height: String(height),
+      });
+      return;
+    }
+    const width = final ? Math.max(1, Math.abs(pointerX - start.pointerX)) : Math.abs(pointerX - start.pointerX);
+    const height = final ? Math.max(1, Math.abs(pointerY - start.pointerY)) : Math.abs(pointerY - start.pointerY);
+    const x = Math.min(Math.min(start.pointerX, pointerX), 100 - width);
+    const y = Math.min(Math.min(start.pointerY, pointerY), 100 - height);
+    setCrop({ x: String(x), y: String(y), width: String(width), height: String(height) });
   }
 
   function endCrop(event: ReactPointerEvent<HTMLDivElement>) {
     if (!cropDrag.current) return;
-    const point = cropPoint(event);
-    const start = cropDrag.current;
-    const x = Math.min(start.x, point.x);
-    const y = Math.min(start.y, point.y);
-    setCrop({ x: String(x), y: String(y), width: String(Math.max(1, Math.abs(point.x - start.x))), height: String(Math.max(1, Math.abs(point.y - start.y))) });
+    moveCrop(event, true);
     cropDrag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
@@ -232,17 +295,33 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
       <div className="form-actions"><button className="button button-primary" type="button" onClick={process} disabled={!files.length || busy}>{busy ? 'Processing…' : mode === 'batch' ? 'Create ZIP' : mode === 'crop' ? 'Crop image' : 'Rotate image'}</button><button className="button button-secondary" type="button" onClick={save} disabled={!result}>Download result</button></div>
     </section>
     <section className="card"><h2>Preview &amp; result</h2>
-      {previewUrl ? <div
-        className={`preview-wrap image-edit-preview ${interactiveCrop ? 'crop-active' : ''} ${cropMode === 'highlight' && interactiveCrop ? 'crop-highlight' : ''}`}
-        onPointerDown={interactiveCrop ? startCrop : rotationEnabled ? startRotation : undefined}
-        onPointerMove={interactiveCrop ? moveCrop : rotationEnabled ? moveRotation : undefined}
-        onPointerUp={interactiveCrop ? endCrop : rotationEnabled ? endRotation : undefined}
-        onPointerCancel={interactiveCrop ? endCrop : rotationEnabled ? endRotation : undefined}
+      {previewUrl ? interactiveCrop ? <div className={`preview-wrap image-edit-preview crop-active ${cropMode === 'highlight' ? 'crop-highlight' : ''}`}>
+        <div className="field preview-size-field"><label htmlFor="image-preview-size">Preview size</label><input id="image-preview-size" type="range" min="40" max="100" value={previewZoom} onChange={(event) => setPreviewZoom(Number(event.target.value))} /><small>{previewZoom}% · crop percentages stay unchanged</small></div>
+        <div
+          className="image-edit-stage"
+          ref={imageBoxRef}
+          style={{ width: `${previewZoom}%` }}
+          onPointerDown={startCrop}
+          onPointerMove={moveCrop}
+          onPointerUp={endCrop}
+          onPointerCancel={endCrop}
+          onLostPointerCapture={() => { cropDrag.current = null; }}
+        >
+          <img src={previewUrl} alt="Selected upload preview" style={previewStyle} draggable={false} />
+          <div className="crop-selection" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%` }} aria-label="Drag inside to move the crop box; drag outside to draw a new box">
+            <span className="crop-move-handle" data-crop-handle aria-hidden="true" />
+          </div>
+        </div>
+      </div> : <div
+        className={`preview-wrap image-edit-preview ${rotationEnabled ? 'rotation-active' : ''}`}
+        onPointerDown={rotationEnabled ? startRotation : undefined}
+        onPointerMove={rotationEnabled ? moveRotation : undefined}
+        onPointerUp={rotationEnabled ? endRotation : undefined}
+        onPointerCancel={rotationEnabled ? endRotation : undefined}
       >
         <img src={previewUrl} alt="Selected upload preview" style={previewStyle} />
-        {interactiveCrop ? <div className="crop-selection" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%` }} aria-label="Drag to define crop box" /> : null}
       </div> : <div className="preview-wrap"><div className="preview-placeholder">Your image preview will appear here.</div></div>}
-      {interactiveCrop ? <p className="small muted">Drag on the image to draw a crop box. {cropMode === 'highlight' ? 'The area outside the box is highlighted.' : 'The selected box will be cropped.'} Numeric fields remain available for precise adjustments.</p> : null}
+      {interactiveCrop ? <p className="small muted">Drag inside the box to move it, or drag outside to draw a new box. {cropMode === 'highlight' ? 'The area outside the box is highlighted.' : 'The selected box will be cropped.'} Numeric fields remain available for precise adjustments.</p> : null}
       {rotationEnabled ? <p className="small muted">The preview rotates live. Drag around the image or enter a custom angle; the downloaded canvas uses the same angle.</p> : null}
       {resultUrl && mode !== 'batch' ? <div className="result-image-preview"><h3>Processed image</h3><img src={resultUrl} alt="Processed result preview" /></div> : null}
       {result ? <div className="notice notice-success" style={{ marginTop: 16 }}><strong>Ready to download</strong><p className="small">{resultMeta} · {formatBytes(result.size)} · {result.type}</p></div> : <p className="small muted">Process the image to see its output.</p>}<div className="divider" /><p className="small muted">Batch outputs are packaged in a ZIP. Review crop, rotation, dimensions, and usage rights before sharing.</p>

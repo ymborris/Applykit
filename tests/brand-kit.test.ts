@@ -10,6 +10,25 @@ describe('Brand Kit', () => {
     expect(await zip.file('brand.css')?.async('string')).toContain('--brand-primary: #112233');
     expect(await zip.file('logo/my_logo.png')?.async('string')).toBe('logo');
     expect(JSON.parse(await zip.file('brand.json')?.async('string') ?? '{}').name).toBe('Example Shop');
+    for (const name of ['logo/brand-mark.svg', 'favicon.ico', 'favicon.png', 'favicon.svg', 'favicon/favicon.ico', 'favicon/favicon.png', 'favicon/favicon.svg', 'colors.json']) {
+      expect(zip.file(name), name).not.toBeNull();
+    }
+    const png = await zip.file('favicon/favicon.png')!.async('uint8array');
+    expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    const ico = await zip.file('favicon.ico')!.async('uint8array');
+    expect(ico[2]).toBe(1);
+    expect(Array.from(ico.slice(22, 30))).toEqual(Array.from(png.slice(0, 8)));
+    expect(await zip.file('colors.json')?.async('string')).toContain('#112233');
+    expect(await zip.file('logo/brand-mark.svg')?.async('string')).toContain('Example Shop');
+  });
+
+  it('creates a usable favicon and editable mark without an uploaded logo', async () => {
+    const blob = await createBrandKitZip({ ...defaultBrandProfile, name: 'Local Brand' });
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    expect(await zip.file('logo/brand-mark.svg')?.async('string')).toContain('Local Brand');
+    expect(zip.file('favicon/favicon.png')).not.toBeNull();
+    expect(zip.file('favicon/favicon.ico')).not.toBeNull();
+    expect(JSON.parse(await zip.file('brand.json')?.async('string') ?? '{}').assets.logo).toBe('logo/brand-mark.svg');
   });
 
   it('validates colors and safely parses saved data', async () => {

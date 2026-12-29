@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import { PdfPreview, PdfPageGallery, usePdfPreviewPages } from '@/components/pdf-preview';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { fileNameWithoutExtension } from '@/lib/format';
@@ -33,7 +33,7 @@ export function PdfEditTool({ mode }: { mode: PdfEditMode }) {
   const [result, setResult] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [rotation, setRotation] = useState('90');
+  const [rotation, setRotation] = useState(mode === 'rotate' ? '90' : '0');
   const [pageRange, setPageRange] = useState('');
   const [sequence, setSequence] = useState('');
   const [pageOrder, setPageOrder] = useState<number[]>([]);
@@ -54,6 +54,10 @@ export function PdfEditTool({ mode }: { mode: PdfEditMode }) {
   const [redactionHeight, setRedactionHeight] = useState('20');
   const [redactionColor, setRedactionColor] = useState<'white' | 'black'>('white');
   const sourcePreview = usePdfPreviewPages(file, mode === 'organize' ? 60 : 12);
+
+  useEffect(() => {
+    setRotation(mode === 'rotate' ? '90' : '0');
+  }, [mode]);
 
   function resetOrganize(count: number) {
     const order = Array.from({ length: count }, (_, index) => index + 1);
@@ -185,7 +189,7 @@ export function PdfEditTool({ mode }: { mode: PdfEditMode }) {
           <label className="upload-zone"><strong>{file ? file.name : 'Choose a PDF'}</strong><span>PDF up to 25 MB; encrypted PDFs are not supported</span><input type="file" accept="application/pdf,.pdf" onChange={(event) => void chooseFile(event.target.files?.[0])} /></label>
           {file ? <p className="small muted">{formatBytes(file.size)}{pageCount ? ` · ${pageCount} page${pageCount === 1 ? '' : 's'}` : ''}</p> : null}
 
-          {(mode === 'rotate' || mode === 'organize') ? <div className="field"><label htmlFor="pdf-rotation">Rotation</label><select id="pdf-rotation" value={rotation} onChange={(event) => setRotation(event.target.value)}><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° counterclockwise</option></select></div> : null}
+          {(mode === 'rotate' || mode === 'organize') ? <div className="field"><label htmlFor="pdf-rotation">{mode === 'organize' ? 'Rotation (optional)' : 'Rotation'}</label><select id="pdf-rotation" value={rotation} onChange={(event) => setRotation(event.target.value)}><option value="0">No rotation</option><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">90° counterclockwise</option></select></div> : null}
           {mode === 'rotate' ? <div className="field"><label htmlFor="rotate-pages">Pages (optional)</label><input id="rotate-pages" value={pageRange} onChange={(event) => setPageRange(event.target.value)} placeholder="All pages, or example: 1-3, 5" /><small>Leave blank to rotate every page.</small></div> : null}
           {mode === 'organize' ? <>
             <div className="field"><label htmlFor="page-sequence">Page order / pages to keep</label><textarea id="page-sequence" rows={3} value={sequence} onChange={(event) => updateSequence(event.target.value)} placeholder="Example: 3,1,2 or leave blank for original order" /><small>Comma-separated pages or ranges. Omitted pages are removed; duplicates are rejected. Drag thumbnails or use the move buttons to arrange pages.</small></div>

@@ -39,6 +39,15 @@ describe('browser-local PDF editing primitives', () => {
     expect(organized.getPage(0).getRotation().angle).toBe(180);
     expect(organized.getPage(0).getSize().width).toBe(302);
     expect(organized.getPage(2).getSize().width).toBe(300);
+
+    const reordered = await PDFDocument.load(await organizePdf(source, '2,1').then((blob) => blob.arrayBuffer()));
+    expect(reordered.getPage(0).getRotation().angle).toBe(0);
+    expect(reordered.getPage(1).getRotation().angle).toBe(0);
+    expect(reordered.getPage(0).getSize()).toEqual({ width: 301, height: 401 });
+
+    const rotatedSource = await rotatePdf(source, 90, '1');
+    const preserved = await PDFDocument.load(await organizePdf(rotatedSource, '1').then((blob) => blob.arrayBuffer()));
+    expect(preserved.getPage(0).getRotation().angle).toBe(90);
   });
 
   it('validates normalized redaction rectangles and page bounds', () => {

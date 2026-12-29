@@ -17,7 +17,7 @@ A local-first ApplyKit MVP built with Next.js, React, TypeScript, and Supabase. 
 - PayPal Orders API REST routes support sandbox and explicitly enabled live configuration, approval redirects, authenticated capture, native PayPal webhook verification, capture amount checks, and capture refunds. Generic HMAC webhooks are restricted to sandbox events. Live mode requires production mode, matching live settings, explicit `ALLOW_LIVE_PAYMENTS=true`, live credentials, and an approved positive-price catalog; the migration's price anchors are inactive and do not enable a paid catalog.
 - Authenticated purchase receipts use the email provider framework. The default mock sends no email; real Resend delivery requires explicit opt-in and verified sender configuration. Supabase Auth continues to handle signup and magic-link email.
 - `/admin/hosting` is the private owner/admin control center with platform shortcuts, admin catalog visibility, hosting snapshot entry, and owner-only role management.
-- AI background removal remains disabled pending its model quality/license gate; manual solid-color removal and uniform-border auto-crop run locally. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
+- Background removal uses browser-local solid-color removal and uniform-border auto-crop; no AI subject-removal model is claimed. Owner test access does not bypass official photo, payment, deployment, or production MVP gates.
 - `netlify.toml` contains the current Next.js build settings (`npm run build`, `.next`) and leaves Netlify’s OpenNext adapter unpinned. Netlify was not available as a connected connector, so no Netlify deployment or DNS change was made.
 
 ## Run locally
@@ -42,7 +42,7 @@ npm run test:e2e
 npm run build
 ```
 
-The provider tests use mocked fetch implementations and send no real PayPal or Resend requests. Playwright tests use only the local preview and local Chromium; install a browser with `npx playwright install chromium` when needed. `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, and `PLAYWRIGHT_NO_SANDBOX=1` can be set for a preinstalled test browser. The E2E suite covers downloads, local OCR/network isolation, and the deliberately disabled passport/background-removal gates.
+The provider tests use mocked fetch implementations and send no real PayPal or Resend requests. Playwright tests use only the local preview and local Chromium; install a browser with `npx playwright install chromium` when needed. `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, and `PLAYWRIGHT_NO_SANDBOX=1` can be set for a preinstalled test browser. The E2E suite covers downloads, local OCR/network isolation, deliberately disabled passport gates, and the ungated local background-removal workflow.
 
 ## Payment and email workflow
 

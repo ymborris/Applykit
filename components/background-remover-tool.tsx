@@ -60,7 +60,7 @@ export function BackgroundRemoverTool() {
   }
 
   return <div>
-    <div className="notice notice-warning"><strong>AI background-removal gate remains</strong><p className="small">No automatic AI subject-removal model is approved. The controls below are deterministic, browser-local tools: auto-crop a uniform border or make a color you choose transparent. They do not upload your image or claim automatic subject detection.</p></div>
+    <div className="notice notice-primary"><strong>Local background tools</strong><p className="small">Make a color you choose transparent or auto-crop a uniform border. Your image stays in this browser; review the result before downloading.</p></div>
     <div className="grid-2" style={{ marginTop: 18 }}>
       <section className="card">
         <h2>Choose an image</h2>

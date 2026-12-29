@@ -60,7 +60,7 @@ const features = [
   { href: '/image/converter', label: 'Image Converter', note: 'Browser-local conversion' },
   { href: '/image/resize', label: 'Image Resize', note: 'Explicit pixel dimensions' },
   { href: '/image/compressor', label: 'Image Compressor', note: 'Quality and target size' },
-  { href: '/background-remover', label: 'Background Remover', note: 'Model gate remains' },
+  { href: '/background-remover', label: 'Background Remover', note: 'Local color removal & auto-crop' },
   { href: '/application-bundle', label: 'Application Bundle', note: 'Local document ZIP' },
   { href: '/ats-checker', label: 'ATS Checker', note: 'Local keyword review' },
   { href: '/application-tracker', label: 'Application Tracker', note: 'Browser-local job pipeline' },
@@ -277,7 +277,7 @@ export function AdminPanel() {
       </div>
       <div className="notice notice-primary" style={{ marginBottom: 20 }}>
         <strong>Owner test access does not bypass launch gates</strong>
-        <p className="small">All implemented platform tools and admin data are available to this role. Official photo verification, background-model approval, production payments, deployment credits, and production MVP approval remain separate gates.</p>
+        <p className="small">All implemented platform tools and admin data are available to this role. Official photo verification, production payments, deployment credits, and production MVP approval remain separate gates.</p>
       </div>
       {error ? <div className="notice notice-error" role="alert" style={{ marginBottom: 16 }}>{error}</div> : null}
       {notice ? <div className="notice notice-success" style={{ marginBottom: 16 }}>{notice}</div> : null}
