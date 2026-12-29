@@ -2,6 +2,7 @@ import { ApiError, apiErrorResponse } from '@/lib/api-error';
 import { verifyWebhookSignature } from '@/lib/payments';
 import { getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
+import { isManualReconciliationError } from '@/lib/server/payment-workflow';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const purchaseStatuses: Record<string, string> = {
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     const supabase = getServerSupabase();
 
     if (purchaseStatuses[type]) {
-      const { error } = await supabase.rpc('fulfill_purchase', {
+      const { error } = await supabase.rpc('fulfill_purchase_verified', {
         p_purchase_id: uuidField(event, 'purchase_id'),
         p_provider: provider,
         p_provider_event_id: eventId,
@@ -96,8 +97,18 @@ export async function POST(request: Request) {
         p_provider_customer_id: optionalString(event, 'provider_customer_id'),
         p_provider_reference_id: optionalString(event, 'provider_reference_id'),
         p_payload: payload,
+        p_verification: { status: 'verified', provider, method: 'hmac_webhook', event_id: eventId },
       });
-      if (error) throw error;
+      if (error) {
+        if (isManualReconciliationError(error)) {
+          return Response.json({
+            received: true,
+            reconciliation: 'manual_review',
+            reason: 'The verified event conflicts with the purchase state and was not applied.',
+          }, { status: 202 });
+        }
+        throw error;
+      }
       return Response.json({ received: true });
     }
 

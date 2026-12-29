@@ -1,0 +1,97 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { downloadBlob, formatBytes } from '@/lib/image';
+import {
+  brandToCss,
+  createBrandKitZip,
+  defaultBrandProfile,
+  parseBrandProfile,
+  validateBrandProfile,
+  type BrandProfile,
+} from '@/lib/brand-kit';
+
+const storageKey = 'applykit-brand-kit-v1';
+
+export function BrandKit() {
+  const [profile, setProfile] = useState<BrandProfile>(defaultBrandProfile);
+  const [logo, setLogo] = useState<File | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) setProfile(parseBrandProfile(JSON.parse(saved)));
+    } catch {
+      setError('The saved Brand Kit could not be read. You can enter it again.');
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  function update(field: keyof BrandProfile, value: string) {
+    setProfile((current) => ({ ...current, [field]: value }));
+    setNotice('');
+  }
+
+  function save() {
+    try {
+      validateBrandProfile(profile);
+      window.localStorage.setItem(storageKey, JSON.stringify(profile));
+      setError(''); setNotice('Brand details saved in this browser. Your logo is not uploaded.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The Brand Kit could not be saved.');
+    }
+  }
+
+  async function download() {
+    setError(''); setNotice('');
+    try {
+      const blob = await createBrandKitZip(profile, logo ? { name: logo.name, blob: logo } : undefined);
+      downloadBlob(blob, 'applykit-brand-kit.zip');
+      setNotice('Brand Kit ZIP created locally.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The Brand Kit could not be created.');
+    }
+  }
+
+  function downloadCss() {
+    try {
+      validateBrandProfile(profile);
+      downloadBlob(new Blob([brandToCss(profile)], { type: 'text/css;charset=utf-8' }), 'applykit-brand.css');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The CSS could not be created.');
+    }
+  }
+
+  return (
+    <div className="grid-2">
+      <section className="card">
+        <h2>Brand details</h2>
+        <p className="small">Save your own business details locally. No logo, brand asset, or listing content is sent to a server.</p>
+        <div className="field"><label htmlFor="brand-name">Brand or business name</label><input id="brand-name" value={profile.name} onChange={(event) => update('name', event.target.value)} /></div>
+        <div className="field"><label htmlFor="brand-tagline">Tagline</label><input id="brand-tagline" value={profile.tagline} onChange={(event) => update('tagline', event.target.value)} /></div>
+        <div className="form-row">
+          <div className="field"><label htmlFor="brand-primary">Primary color</label><input id="brand-primary" type="color" value={profile.primaryColor} onChange={(event) => update('primaryColor', event.target.value)} /></div>
+          <div className="field"><label htmlFor="brand-secondary">Secondary color</label><input id="brand-secondary" type="color" value={profile.secondaryColor} onChange={(event) => update('secondaryColor', event.target.value)} /></div>
+        </div>
+        <div className="field"><label htmlFor="brand-website">Website</label><input id="brand-website" type="url" value={profile.website} onChange={(event) => update('website', event.target.value)} placeholder="https://…" /></div>
+        <div className="field"><label htmlFor="brand-email">Contact email</label><input id="brand-email" type="email" value={profile.email} onChange={(event) => update('email', event.target.value)} /></div>
+        <label className="upload-zone"><strong>{logo ? logo.name : 'Choose your own logo (optional)'}</strong><span>Include a logo you own or have permission to use</span><input type="file" accept="image/*" onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
+        {logo ? <p className="small muted">{formatBytes(logo.size)} · included only when you create the ZIP</p> : null}
+        {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
+        {notice ? <div className="notice notice-success" role="status">{notice}</div> : null}
+        <div className="form-actions"><button className="button button-secondary" type="button" onClick={save} disabled={!loaded}>Save locally</button><button className="button button-primary" type="button" onClick={download}>{`Download Brand Kit ZIP`}</button><button className="button button-secondary" type="button" onClick={downloadCss}>Download CSS</button></div>
+      </section>
+      <section className="card">
+        <h2>Brand preview</h2>
+        <div className="preview-wrap" style={{ display: 'block', background: profile.secondaryColor, color: '#fff' }}>
+          <div style={{ padding: 28 }}><strong style={{ fontSize: 26 }}>{profile.name || 'Your brand'}</strong><p style={{ color: 'inherit', marginTop: 12 }}>{profile.tagline || 'Your tagline'}</p><span style={{ display: 'inline-block', padding: '8px 12px', borderRadius: 8, background: profile.primaryColor }}>{profile.website || 'Your website'}</span></div>
+        </div>
+        <div className="notice notice-primary" style={{ marginTop: 16 }}><strong>Your assets, your rights</strong><p className="small">Use only logos and imagery you own or are licensed to use. ApplyKit does not supply stock media or generate AI listing copy.</p></div>
+      </section>
+    </div>
+  );
+}

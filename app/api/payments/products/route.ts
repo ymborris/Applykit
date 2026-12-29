@@ -11,10 +11,16 @@ export async function GET(request: Request) {
     const paidCatalog = runtime.transport === 'rest';
     let productsQuery = getServerSupabase()
       .from('credit_products')
-      .select('sku,credit_quantity,price,currency,is_sandbox,product_type,pass_type,interval_days')
+      .select('sku,name,credit_quantity,price,currency,is_sandbox,product_type,pass_type,interval_days,sort_order,catalog_status')
       .eq('active', true)
       .eq('is_sandbox', !paidCatalog);
-    if (paidCatalog) productsQuery = productsQuery.gt('price', 0);
+    if (paidCatalog) {
+      productsQuery = productsQuery
+        .gt('price', 0)
+        .eq('catalog_status', 'approved')
+        .not('approved_at', 'is', null)
+        .not('approved_by', 'is', null);
+    }
     const { data, error } = await productsQuery.order('price');
     if (error) throw error;
     return Response.json({

@@ -3,7 +3,9 @@ import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import {
   providerEventId,
+  purchaseRefundTerms,
   safeProviderPayload,
+  verifiedEventMetadata,
   uuidPattern,
   type PurchaseRecord,
 } from '@/lib/server/payment-workflow';
@@ -19,7 +21,7 @@ export async function POST(request: Request) {
     const supabase = getServerSupabase();
     const { data: purchase, error: purchaseError } = await supabase
       .from('purchases')
-      .select('id,user_id,sku,amount,currency,status,provider,checkout_session_id,provider_reference_id,provider_capture_id,checkout_url,receipt_email_sent_at')
+      .select('id,user_id,sku,amount,currency,status,provider,checkout_session_id,provider_reference_id,provider_capture_id,checkout_url,receipt_email_sent_at,product_snapshot')
       .eq('id', purchaseId)
       .eq('user_id', user.id)
       .maybeSingle();
@@ -34,20 +36,17 @@ export async function POST(request: Request) {
 
     // Check the same server-side credit rule before an external PayPal refund.
     // The final RPC remains authoritative if another ledger operation races us.
-    const [productResult, balanceResult] = await Promise.all([
-      supabase.from('credit_products').select('product_type,credit_quantity').eq('sku', record.sku).maybeSingle(),
-      supabase.from('credit_balances').select('current_balance').eq('user_id', record.user_id).maybeSingle(),
-    ]);
-    if (productResult.error) throw productResult.error;
-    if (balanceResult.error) throw balanceResult.error;
-    if (!productResult.data) throw new ApiError('The purchase product could not be found.', 409);
-    if (productResult.data.product_type === 'credits') {
-      const currentBalance = balanceResult.data?.current_balance ?? 0;
-      if (productResult.data.credit_quantity > 0 && currentBalance - productResult.data.credit_quantity < 0) {
-        throw new ApiError('This refund cannot reverse credits that have already been used. No refund was recorded.', 409);
+    const { data: balance, error: balanceError } = await supabase
+      .from('credit_balances').select('current_balance').eq('user_id', record.user_id).maybeSingle();
+    if (balanceError) throw balanceError;
+    // A complete order snapshot remains sufficient if the catalog row was
+    // later deactivated or removed. Empty legacy snapshots require manual review.
+    const terms = purchaseRefundTerms(record);
+    if (terms.productType === 'credits') {
+      const currentBalance = balance?.current_balance ?? 0;
+      if (terms.creditQuantity > 0 && currentBalance - terms.creditQuantity < 0) {
+        throw new ApiError('This refund cannot reverse credits that have already been used. No provider refund was started; contact support for reconciliation.', 409);
       }
-    } else if (productResult.data.product_type !== 'entitlement') {
-      throw new ApiError('This product cannot be refunded.', 409);
     }
 
     let refundReference = record.provider_capture_id;
@@ -63,10 +62,16 @@ export async function POST(request: Request) {
     const result = await runtime.provider.refundCheckout({ captureId: refundReference });
     if (result.status === 'pending') return Response.json({ ok: false, status: 'pending' });
     if (result.status !== 'refunded') throw new ApiError('The provider refund was not completed.', 409);
-    const { error } = await supabase.rpc('fulfill_purchase', {
+    if (runtime.transport !== 'mock' || runtime.recordProvider !== 'sandbox') {
+      // The provider has accepted the refund, but only the signed webhook may
+      // reverse the internal purchase and ledger state.
+      return Response.json({ ok: false, status: 'pending', reconciliation: 'webhook_required' });
+    }
+    const eventId = providerEventId(runtime, purchaseId, 'refunded', result.captureId || refundReference);
+    const { error } = await supabase.rpc('fulfill_purchase_verified', {
       p_purchase_id: purchaseId,
       p_provider: runtime.recordProvider,
-      p_provider_event_id: providerEventId(runtime, purchaseId, 'refunded', result.captureId || refundReference),
+      p_provider_event_id: eventId,
       p_status: 'refunded',
       p_provider_reference_id: record.checkout_session_id || record.provider_reference_id,
       p_payload: safeProviderPayload({
@@ -75,10 +80,11 @@ export async function POST(request: Request) {
         refund_id: result.captureId,
         status: result.providerStatus,
       }),
+      p_verification: verifiedEventMetadata(runtime, 'mock_refund', eventId),
     });
     if (error) {
       if (error.message.includes('insufficient credit balance')) {
-        throw new ApiError('This refund cannot reverse credits that have already been used. No refund was recorded.', 409);
+        throw new ApiError('The provider refund may have completed, but the internal credit reversal needs manual reconciliation. No further refund was started.', 409);
       }
       throw error;
     }

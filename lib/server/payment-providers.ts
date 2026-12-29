@@ -46,6 +46,7 @@ export interface PaymentProvider {
   captureCheckout(input: { providerReference: string }): Promise<CaptureResult>;
   cancelCheckout(input: { providerReference: string }): Promise<ProviderActionResult>;
   refundCheckout(input: { captureId: string }): Promise<ProviderActionResult>;
+  getCheckoutStatus?(input: { providerReference: string }): Promise<{ providerReference: string; status: string }>;
   verifyWebhook?(event: Record<string, unknown>, headers: Headers): Promise<boolean>;
 }
 
@@ -128,6 +129,10 @@ export class MockPaymentProvider implements PaymentProvider {
       payerId: null,
       amount: null,
     };
+  }
+
+  async getCheckoutStatus(input: { providerReference: string }): Promise<{ providerReference: string; status: string }> {
+    return { providerReference: required(input.providerReference, 'providerReference'), status: 'CREATED' };
   }
 
   async cancelCheckout(input: { providerReference: string }): Promise<ProviderActionResult> {
@@ -282,6 +287,19 @@ export class PayPalRestProvider implements PaymentProvider {
     const data = await this.readJson(response, 'PayPal returned an invalid order.');
     const orderId = stringField(data, 'id');
     if (!orderId) throw new ApiError('PayPal returned an invalid order.', 502);
+    const units = Array.isArray(data.purchase_units)
+      ? data.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
+      : [];
+    const unit = units.length === 1 ? units[0] : null;
+    const returnedAmount = record(unit?.amount ?? null);
+    const returnedValue = stringField(returnedAmount, 'value');
+    const returnedCurrency = stringField(returnedAmount, 'currency_code');
+    if (!unit || stringField(unit, 'reference_id') !== reference
+      || (stringField(unit, 'custom_id') && stringField(unit, 'custom_id') !== reference)
+      || !returnedValue || Number(returnedValue).toFixed(2) !== Number(amount).toFixed(2)
+      || returnedCurrency?.toUpperCase() !== currency) {
+      throw new ApiError('PayPal returned an order that does not match the requested purchase.', 502);
+    }
     const links = Array.isArray(data.links) ? data.links : [];
     const approval = links.map(record).find((link) => {
       const rel = stringField(link, 'rel');
@@ -328,6 +346,13 @@ export class PayPalRestProvider implements PaymentProvider {
       payerId: stringField(payer, 'payer_id'),
       amount: amountValue && amountCurrency ? { value: amountValue, currency: amountCurrency } : null,
     };
+  }
+
+  async getCheckoutStatus(input: { providerReference: string }): Promise<{ providerReference: string; status: string }> {
+    const providerReference = required(input.providerReference, 'providerReference');
+    const response = await this.request(`/v2/checkout/orders/${encodeURIComponent(providerReference)}`, { method: 'GET' });
+    const data = await this.readJson(response, 'PayPal returned an invalid order status.');
+    return { providerReference, status: stringField(data, 'status') || 'UNKNOWN' };
   }
 
   async cancelCheckout(input: { providerReference: string }): Promise<ProviderActionResult> {

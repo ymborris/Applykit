@@ -2,7 +2,8 @@ import { ApiError, apiErrorResponse } from '@/lib/api-error';
 import { getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime, type CaptureResult } from '@/lib/server/payment-providers';
 import {
-  assertCaptureAmount,
+  captureAmountMatches,
+  isManualReconciliationError,
   recordProviderCapture,
   safeProviderPayload,
   type PurchaseRecord,
@@ -30,6 +31,10 @@ function captureAmount(resource: Record<string, unknown>): CaptureResult['amount
   return value && currency ? { value, currency } : null;
 }
 
+function manualReview(reason: string) {
+  return Response.json({ received: true, reconciliation: 'manual_review', reason }, { status: 202 });
+}
+
 export async function POST(request: Request) {
   try {
     const runtime = getPaymentRuntime();
@@ -47,17 +52,20 @@ export async function POST(request: Request) {
     }
     const eventId = requiredString(event, 'id');
     const eventType = requiredString(event, 'event_type');
-    await runtime.provider.verifyWebhook(event, request.headers);
+    const isCapture = eventType.startsWith('PAYMENT.CAPTURE.');
+    const verified = await runtime.provider.verifyWebhook(event, request.headers);
+    if (!verified) throw new ApiError('Invalid PayPal webhook signature.', 401);
 
     const supabase = getServerSupabase();
-    const resource = record(event.resource);
-    if (!resource) {
+    if (!isCapture) {
       // Approval and other informational events do not fulfill a purchase.
       return Response.json({ received: true, ignored: true });
     }
+    const resource = record(event.resource);
+    if (!resource) return manualReview('A verified capture event has no resource and was not applied.');
     const related = record(record(resource.supplementary_data)?.related_ids);
     const orderId = stringField(related, 'order_id') || stringField(resource, 'order_id');
-    if (!orderId) return Response.json({ received: true, ignored: true });
+    if (!orderId) return manualReview('A verified capture event has no order reference and was not applied.');
 
     const { data: purchase, error: purchaseError } = await supabase
       .from('purchases')
@@ -69,8 +77,6 @@ export async function POST(request: Request) {
       return Response.json({ received: true, ignored: true });
     }
     const recordPurchase = purchase as PurchaseRecord;
-    const isCapture = eventType.startsWith('PAYMENT.CAPTURE.');
-    if (!isCapture) return Response.json({ received: true, ignored: true });
 
     const captureId = stringField(related, 'capture_id')
       || stringField(resource, 'capture_id')
@@ -80,26 +86,36 @@ export async function POST(request: Request) {
         : eventType === 'PAYMENT.CAPTURE.DENIED' ? 'failed' : 'pending';
     if (status === 'pending') return Response.json({ received: true, ignored: true });
     if ((status === 'paid' || status === 'refunded') && !captureAmount(resource)) {
-      return Response.json({ received: true, ignored: true });
+      return manualReview('A verified capture event is missing its amount or currency and was not applied.');
     }
-    if (status === 'refunded' && recordPurchase.status !== 'paid') {
-      return Response.json({ received: true, ignored: true });
+    if ((status === 'paid' || status === 'refunded') && !captureId) {
+      return manualReview('A verified capture event is missing its capture ID and was not applied.');
+    }
+    const providerStatus = stringField(resource, 'status') || eventType;
+    if ((status === 'paid' || status === 'refunded') && providerStatus !== 'COMPLETED') {
+      return manualReview('A verified capture event has a contradictory provider status and was not applied.');
     }
 
     const capture: CaptureResult = {
       providerReference: orderId,
       status,
-      providerStatus: stringField(resource, 'status') || eventType,
+      providerStatus,
       captureId,
       payerId: stringField(record(resource.payer), 'payer_id'),
       amount: captureAmount(resource),
     };
-    if (status === 'paid' || status === 'refunded') assertCaptureAmount(capture, recordPurchase);
+    if ((status === 'paid' || status === 'refunded') && !captureAmountMatches(capture, recordPurchase)) {
+      // ApplyKit currently supports full refunds only. A verified partial refund
+      // or mismatched capture must not be interpreted as a whole-purchase change.
+      return manualReview(status === 'refunded'
+        ? 'Only a full capture refund with the original amount and currency is automatically reconciled.'
+        : 'The verified capture amount or currency does not match the purchase and was not applied.');
+    }
     await recordProviderCapture(supabase, recordPurchase, capture);
-    const { error } = await supabase.rpc('fulfill_purchase', {
+    const { error } = await supabase.rpc('fulfill_purchase_verified', {
       p_purchase_id: recordPurchase.id,
       p_provider: runtime.recordProvider,
-      p_provider_event_id: `${runtime.recordProvider}:webhook:${eventId}`,
+      p_provider_event_id: eventId,
       p_status: status,
       p_provider_customer_id: capture.payerId,
       p_provider_reference_id: orderId,
@@ -110,8 +126,22 @@ export async function POST(request: Request) {
         capture_id: captureId,
         status: capture.providerStatus,
       }),
+      p_verification: {
+        status: 'verified',
+        provider: runtime.recordProvider,
+        method: 'paypal_native_webhook',
+        event_id: eventId,
+      },
     });
-    if (error) throw error;
+    if (error) {
+      if (isManualReconciliationError(error)) {
+        return manualReview('The verified event conflicts with the purchase state and was not applied.');
+      }
+      if (status === 'refunded' && error.message.includes('insufficient credit balance')) {
+        return manualReview('The provider refund was verified, but used credits cannot be clawed back automatically.');
+      }
+      throw error;
+    }
     return Response.json({ received: true });
   } catch (caught) {
     return apiErrorResponse(caught);

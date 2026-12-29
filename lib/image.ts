@@ -1,6 +1,6 @@
 export type ImageSource = ImageBitmap | HTMLImageElement;
 
-export async function loadImageFile(file: File): Promise<ImageSource> {
+export async function loadImageFile(file: Blob): Promise<ImageSource> {
   if (typeof createImageBitmap === 'function') {
     try {
       return await createImageBitmap(file, { imageOrientation: 'from-image' });

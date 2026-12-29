@@ -63,6 +63,7 @@ describe('payment provider framework', () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
       .mockResolvedValueOnce(jsonResponse({
         id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'purchase-1', custom_id: 'purchase-1', amount: { currency_code: 'USD', value: '9.99' } }],
         links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
       }))
       .mockResolvedValueOnce(jsonResponse({ status: 'COMPLETED' }));
@@ -88,11 +89,27 @@ describe('payment provider framework', () => {
     expect(body.intent).toBe('CAPTURE');
     expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
   });
+  it('rejects a PayPal order response with a different amount', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'purchase-1', amount: { currency_code: 'USD', value: '1.00' } }],
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox', PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret',
+    }), asFetch(fetchMock));
+    await expect(provider.createCheckout(checkoutInput)).rejects.toThrow('does not match the requested purchase');
+  });
+
   it('uses separate live credentials and production endpoints only after explicit opt-in', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ access_token: 'live-token', expires_in: 3600 }))
       .mockResolvedValueOnce(jsonResponse({
         id: 'LIVE-ORDER-1',
+        purchase_units: [{ reference_id: 'purchase-1', custom_id: 'purchase-1', amount: { currency_code: 'USD', value: '9.99' } }],
         links: [{ rel: 'approve', href: 'https://www.paypal.com/approve' }],
       }));
     const config = getPayPalConfig({

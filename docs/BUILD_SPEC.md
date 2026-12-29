@@ -20,6 +20,19 @@
 
 **Provider framework implementation — 2026-12-28:** The server-only payment and email frameworks include provider interfaces, no-network mock implementations, PayPal Orders API sandbox/live REST adapters with explicit live gates, native PayPal webhook verification, and a Resend REST adapter with an explicit real-send gate. Checkout, capture, purchase management, native webhook, and authenticated receipt routes now invoke the frameworks. Migration `20261228000005_provider_checkout` is applied to ApplyKit only and adds provider references and receipt tracking without seeding paid prices. Live PayPal still requires production mode, explicit approval, live credentials, and an approved paid catalog; real Resend delivery requires explicit opt-in. No PayPal/Resend credentials or production deployment configuration are included.
 
+## Local implementation progress — 2026-12-28
+
+This is an implementation-status note, not a production approval or a waiver of any Phase 0 gate.
+
+- **Phase 1 local scaffold:** browser-local CV/cover-letter PDFs, application bundles, image/PDF utilities, worldwide country reference with unverified crop/export disabled, optional Supabase auth/account/admin/billing scaffolding, and sandbox purchase flows. The public photo catalog remains empty until complete official records are verified and launch-enabled.
+- **Phase 2 local tools:** PDF text, simple DOCX, PNG-page ZIP, English OCR with pinned local Tesseract assets, heuristic scanned-page detection, structured OCR layout/proofreading, paid DOCX authorization after local generation, visual-candidate review/export, deterministic ATS keyword review, and Seller Studio exact-size listing packs plus user-owned mockup compositing. Automatic background removal remains disabled pending the model license/quality spike.
+- **Phase 3 local tools:** browser-local application tracker with CSV export, AES-256 PDF password protection with advisory reader permissions, visible signature stamps, and Brand Kit JSON/CSS/logo ZIP export. Visible stamps are not cryptographic digital signatures; certificate-backed signing and any public API remain unimplemented.
+- **Phase 4 local tools:** PDF rotate/organize/watermark/page-number workflows and permanent image-only redaction; image crop/rotate and batch resize/crop/convert/rotate ZIP export. Redaction flattens every page and does not modify the source. These are browser-local utilities, not server processing APIs.
+- **Runtime privacy:** source files are processed in the browser. PDF.js and OCR runtime/model assets are served from ApplyKit's own origin; no processing API or stock-media service is used.
+- **Local validation — 2026-12-28:** `npm run typecheck`, `npx vitest run` (22 files / 71 tests), `npm run test:e2e` (10 tests), `git diff --check`, and `npm run build` (50 pages) passed against a fresh production preview. Browser coverage includes PDF rotation/redaction/visible-signing downloads, image crop and batch ZIPs, local OCR with no external processing requests, unauthenticated download rejection, and the disabled passport/background-removal gates. An earlier real OCR smoke recognized “ApplyKit OCR smoke test” with 94% confidence and returned structured blocks.
+- **SQL and license status:** migration `20261228000006_pricing_ledger_fulfillment.sql` was applied in order to a disposable embedded PostgreSQL 19 instance with a minimal local `auth` compatibility schema; 17/17 integration scenarios passed, including RLS, snapshot/refund handling, legacy backfill, provider boundaries, concurrent idempotency, and download replay. It was subsequently applied to ApplyKit only as remote migration version `20261229005140`; read-only remote checks confirmed the new columns/functions and inactive price anchors. The bundled English model matches the pinned npm `4.0.0_best_int` asset. The tessdata license was verified byte-for-byte against upstream `tesseract-ocr/tessdata_best` (SHA-256 `a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9`); see `public/ocr/NOTICE.md`.
+- **Still external or incomplete:** official-source conflict resolution and additional country records, background-model approval, DNS/trademark clearance, payment eligibility/KYC and live prices, Netlify actuals/reset/snapshot decisions, owner bootstrap, production email, live PayPal/webhook finalization, production deployment, and explicit production MVP approval. Remote migration application does not approve tool-specific pass scope, paid catalog activation, or live payments. Tool-specific pass scope still needs founder confirmation before paid catalog/download authorization is enabled. The migration's `reserve_download` function currently accepts any of the three active pass types for its supported download tools, and no pass-scope mapping was selected. Cloud document sync and a complete cloud dashboard are not simulated.
+
 ## 1. Source of truth and scope
 
 This specification expands the founder's ApplyKit brief, Hosting Amendment 1, Admin Credit Dashboard Amendment 2, and the branch/preview workflow. The founder's brief remains the product source of truth; official government sources control photo requirements.
@@ -73,15 +86,17 @@ Public tool and specification pages are statically generated where possible. The
 | `/pdf/compress` | Compress PDFs | 1 |
 | `/image/compressor` | Image compression by target size or quality | 1 |
 | `/image/converter` | JPG/PNG/WebP/AVIF conversion | 1 |
-| `/image/resize` | Batch resize/crop with explicit presets | 1 |
+| `/image/resize` | Resize with explicit dimensions | 1 |
+| `/image/crop`, `/image/rotate`, `/image/batch` | Local crop/rotate and batch resize/crop/convert/rotate ZIP workflows | 4 |
 | `/account` | Account and profile preferences | 1 |
 | `/dashboard` | Saved documents, downloads, and entitlements | 1 |
 | `/billing` | Credit purchases and payment history | 1 |
 | `/admin/hosting` | Admin-only Netlify credit dashboard | 1 |
-| `/pdf/word`, `/pdf/images`, `/pdf/text`, `/pdf/ocr` | Additional PDF utilities | 2 |
+| `/pdf/word`, `/pdf/images`, `/pdf/text`, `/pdf/ocr` | Additional PDF utilities, scan detection, and proofread OCR | 2 |
+| `/pdf/rotate`, `/pdf/organize`, `/pdf/watermark`, `/pdf/page-numbers`, `/pdf/redact` | Local PDF editing and permanent flattened redaction | 4 |
 | `/ats-checker` | Text-only job-ad/CV matching | 2 |
 | `/application-tracker` | Saved jobs and status pipeline | 3 |
-| `/seller/studio` | Batch removal, licensed mockups, listing packs, and Brand Kit | 2 |
+| `/seller/studio` | User-owned mockups, listing packs, and Brand Kit; background-model gate remains | 2 |
 | `/pdf/protect`, `/pdf/sign` | Protection and signing | 3 |
 
 A spec page is not public merely because a row exists in the database. Its `verification_status` must be `verified`, its required fields must be complete, and its `launch_enabled` flag must be true.
@@ -484,7 +499,7 @@ The MVP uses identical manual monthly snapshots in each site's separate Supabase
 - ApplyKit stores only auth/profile, credit-ledger, and admin snapshot data. Never store user photos in Supabase; photos are processed locally in the browser.
 - Free projects can pause after approximately one week of inactivity. Restore ApplyKit before testing or launch.
 - Plans cannot be mixed within one organization. If ApplyKit alone ever needs paid features, evaluate transferring its project to a separate organization instead of upgrading the whole organization, which would also bill MarketLift. This paid-feature option does not authorize another organization for free quota.
-- **Current status:** ApplyKit project ref `gfvehtbijnxaosbyplqr` is active in the existing organization. The initial schema, 249-country seed, owner-role/founder-owner migrations, and payment-management migration are applied to ApplyKit only. Netlify is unavailable as a connected connector or CLI in the current sandbox, so no Netlify Deploy Preview has been created.
+- **Current status:** ApplyKit project ref `gfvehtbijnxaosbyplqr` is active in the existing organization. The initial schema, 249-country seed, owner-role/founder-owner migrations, payment-management migration, provider-checkout migration, and pricing/ledger/fulfillment migration are applied to ApplyKit only. Netlify is unavailable as a connected connector or CLI in the current sandbox, so no Netlify Deploy Preview has been created.
 
 ## 10. Background-removal model spike
 
@@ -534,7 +549,7 @@ Include runtime/WASM bytes and cache behavior in the estimate, not just the mode
 | --- | --- |
 | Detailed BUILD_SPEC | Approved with the worldwide passport-photo coverage update; Phase 0 execution gates remain |
 | Local MVP scaffold | Authorized on 2026-12-28 for the current branch only; Next.js image/PDF/CV tools and local catalog safeguards are implemented, with no deployment or production billing |
-| Supabase project/admin | Separate ApplyKit Free project created in the existing organization; four Git migrations applied; founder owner trigger awaits a real confirmed ApplyKit auth user; Netlify preview unavailable in this sandbox |
+| Supabase project/admin | Separate ApplyKit Free project created in the existing organization; seven Git migrations applied; founder owner trigger awaits a real confirmed ApplyKit auth user; Netlify preview unavailable in this sandbox |
 | Domain | `applykit.ymlux.shop` selected and confirmed owned by founder; DNS configuration and trademark clearance remain launch checks |
 | Official photo specs | US/Canada research plus UK, Schengen/EU, China, India, and Nigeria observations recorded above; every additional country/category still needs complete official verification and conflict resolution before it can be launch-enabled |
 | Model quality/license spike | License screen and GitHub artifact metadata documented; artifact download/quality benchmark and final model decision pending |

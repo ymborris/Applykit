@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       // purchases remain recoverable if a catalog item is later deactivated.
       const { data: product, error: productError } = await supabase
         .from('credit_products')
-        .select('sku,price,currency,is_sandbox')
+        .select('sku,name,price,currency,is_sandbox,catalog_status,approved_at,approved_by')
         .eq('sku', sku)
         .eq('active', true)
         .eq('is_sandbox', !paidCatalog)
@@ -49,6 +49,9 @@ export async function POST(request: Request) {
       const catalogAmount = Number(product.price);
       if (paidCatalog && (!Number.isFinite(catalogAmount) || catalogAmount <= 0)) {
         throw new ApiError('PayPal products must have a positive server-side price.', 409);
+      }
+      if (paidCatalog && (product.catalog_status !== 'approved' || !product.approved_at || !product.approved_by)) {
+        throw new ApiError('This paid product has not been approved for checkout.', 409);
       }
 
       const requestedPurchaseId = randomUUID();

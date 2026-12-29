@@ -3,9 +3,7 @@ import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import {
   assertCaptureAmount,
-  providerEventId,
   recordProviderCapture,
-  safeProviderPayload,
   uuidPattern,
   type PurchaseRecord,
 } from '@/lib/server/payment-workflow';
@@ -36,32 +34,23 @@ export async function POST(request: Request) {
       throw new ApiError('This purchase is not a pending PayPal checkout in the current mode.', 409);
     }
     const orderId = body.orderId?.trim() || record.checkout_session_id || '';
-    if (!orderId || (record.checkout_session_id && orderId !== record.checkout_session_id)) {
+    if (!record.checkout_session_id || !orderId || orderId !== record.checkout_session_id) {
       throw new ApiError('The PayPal order does not match this purchase.', 409);
     }
 
     const capture = await runtime.provider.captureCheckout({ providerReference: orderId });
-    if (capture.status === 'pending') {
-      return Response.json({ ok: false, status: 'pending', providerStatus: capture.providerStatus });
-    }
     if (capture.status === 'paid') assertCaptureAmount(capture, record);
+    // A return/capture response is useful for reconciliation, but it is not a
+    // substitute for the signed webhook. Record identifiers only; the verified
+    // PayPal webhook is the sole path that can grant a REST purchase.
     await recordProviderCapture(supabase, record, capture);
-    const { error } = await supabase.rpc('fulfill_purchase', {
-      p_purchase_id: purchaseId,
-      p_provider: runtime.recordProvider,
-      p_provider_event_id: providerEventId(runtime, purchaseId, capture.status, capture.captureId),
-      p_status: capture.status,
-      p_provider_customer_id: capture.payerId,
-      p_provider_reference_id: capture.providerReference,
-      p_payload: safeProviderPayload({
-        event_type: 'paypal.order.captured',
-        order_id: orderId,
-        capture_id: capture.captureId,
-        status: capture.providerStatus,
-      }),
+    return Response.json({
+      ok: false,
+      status: 'pending',
+      captureStatus: capture.status,
+      providerStatus: capture.providerStatus,
+      reconciliation: 'webhook_required',
     });
-    if (error) throw error;
-    return Response.json({ ok: capture.status === 'paid', status: capture.status, providerStatus: capture.providerStatus });
   } catch (caught) {
     return apiErrorResponse(caught);
   }

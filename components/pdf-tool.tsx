@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { fileNameWithoutExtension } from '@/lib/format';
@@ -54,6 +55,8 @@ export function PdfTool({ mode }: { mode: PdfToolMode }) {
   }
 
   return (
+    <div>
+      <div className="tool-tabs"><Link href="/image-to-pdf">Images to PDF</Link><Link className={mode === 'merge' ? 'active' : ''} href="/pdf/merge">Merge</Link><Link className={mode === 'split' ? 'active' : ''} href="/pdf/split">Split</Link><Link className={mode === 'compress' ? 'active' : ''} href="/pdf/compress">Rewrite</Link><Link href="/pdf/text">Text</Link><Link href="/pdf/word">Word</Link><Link href="/pdf/images">Images</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/ocr">OCR</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link></div>
     <div className="grid-2">
       <section className="card">
         <h2>{options.title}</h2>
@@ -79,6 +82,7 @@ export function PdfTool({ mode }: { mode: PdfToolMode }) {
         <h3>Privacy check</h3>
         <p className="small">No source image, PDF, or document content is sent to ApplyKit, Supabase, or a processing API by these tools.</p>
       </section>
+    </div>
     </div>
   );
 }

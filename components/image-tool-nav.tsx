@@ -4,6 +4,9 @@ const items = [
   { href: '/image/converter', label: 'Converter' },
   { href: '/image/resize', label: 'Resize' },
   { href: '/image/compressor', label: 'Compressor' },
+  { href: '/image/crop', label: 'Crop' },
+  { href: '/image/rotate', label: 'Rotate' },
+  { href: '/image/batch', label: 'Batch' },
 ];
 
 export function ImageToolNav({ active }: { active: string }) {

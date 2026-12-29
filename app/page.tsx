@@ -3,7 +3,7 @@ import Link from 'next/link';
 const suites = [
   {
     title: 'Job Hunt',
-    text: 'Create a CV, cover letter, and application documents from one saved profile.',
+    text: 'Create a CV, cover letter, application bundle, ATS review, and local application tracker.',
     href: '/cv-maker',
     action: 'Start a CV',
     tone: 'violet',
@@ -17,18 +17,43 @@ const suites = [
   },
   {
     title: 'PDF Suite',
-    text: 'Turn images into PDFs, merge files, extract pages, and rewrite PDFs locally.',
+    text: 'Create, merge, split, organize, rotate, watermark, redact, OCR, protect, and visibly sign PDFs locally.',
     href: '/image-to-pdf',
     action: 'Open PDF tools',
     tone: 'green',
   },
   {
     title: 'Image Suite',
-    text: 'Convert, resize, and compress images without uploading them to a server.',
+    text: 'Convert, resize, and compress images without uploading them to a server. Background removal remains model-gated.',
     href: '/image/converter',
     action: 'Open image tools',
     tone: 'orange',
   },
+  {
+    title: 'Seller Studio',
+    text: 'Build exact-size listing packs and user-owned mockup scenes without stock media or AI listing copy.',
+    href: '/seller/studio',
+    action: 'Open Seller Studio',
+    tone: 'green',
+  },
+];
+
+const moreTools = [
+  { href: '/application-bundle', label: 'Application bundle', text: 'CV, cover letter, and selected photos in one ZIP.' },
+  { href: '/ats-checker', label: 'ATS keyword checker', text: 'Transparent, browser-local keyword overlap.' },
+  { href: '/application-tracker', label: 'Application tracker', text: 'A private local job-search pipeline and CSV export.' },
+  { href: '/pdf/ocr', label: 'PDF OCR', text: 'Recognize, proofread, and export scanned pages with local English OCR.' },
+  { href: '/pdf/organize', label: 'Organize PDF', text: 'Reorder, remove, rotate, and insert blank PDF pages.' },
+  { href: '/pdf/rotate', label: 'Rotate PDF', text: 'Rotate selected PDF pages without rasterizing them.' },
+  { href: '/pdf/watermark', label: 'PDF Watermark', text: 'Add a configurable visible text watermark locally.' },
+  { href: '/pdf/page-numbers', label: 'PDF Page Numbers', text: 'Add configurable page numbers to a PDF.' },
+  { href: '/pdf/redact', label: 'Redact PDF', text: 'Permanently cover selected areas in a new flattened PDF.' },
+  { href: '/image/crop', label: 'Image Crop', text: 'Crop with free or common aspect ratios locally.' },
+  { href: '/image/rotate', label: 'Image Rotate', text: 'Rotate images by quarter turns in your browser.' },
+  { href: '/image/batch', label: 'Batch Images', text: 'Resize, crop, convert, or rotate up to 20 images into a ZIP.' },
+  { href: '/pdf/protect', label: 'Protect PDF', text: 'AES-256 password protection and reader permissions.' },
+  { href: '/pdf/sign', label: 'Sign PDF', text: 'Add a clearly labelled visible signature stamp.' },
+  { href: '/brand-kit', label: 'Brand Kit', text: 'Export your own brand details, CSS, and logo.' },
 ];
 
 export default function HomePage() {
@@ -70,7 +95,7 @@ export default function HomePage() {
             <span className="eyebrow">TOOL SUITES</span>
             <h2>Everything for your next application</h2>
           </div>
-          <p>Start with a tool below. More Phase 1 and Phase 2 utilities are planned in the build specification.</p>
+          <p>Start with a suite below or browse the local tool directory. Gated services are labelled rather than simulated.</p>
         </div>
         <div className="suite-grid">
           {suites.map((suite) => (
@@ -82,6 +107,11 @@ export default function HomePage() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="container section-shell" id="tool-directory">
+        <div className="section-heading"><div><span className="eyebrow">MORE LOCAL TOOLS</span><h2>From application to listing</h2></div><p>Every tool below processes your files in the browser. External accounts, payments, and production services remain separate gates.</p></div>
+        <div className="grid-3">{moreTools.map((tool) => <article className="card" key={tool.href}><h3>{tool.label}</h3><p className="small">{tool.text}</p><Link href={tool.href}>Open tool →</Link></article>)}</div>
       </section>
 
       <section className="container section-shell">

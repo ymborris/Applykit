@@ -6,6 +6,7 @@ import {
   providerEventId,
   recordProviderCapture,
   safeProviderPayload,
+  verifiedEventMetadata,
   uuidPattern,
   type PurchaseRecord,
 } from '@/lib/server/payment-workflow';
@@ -41,14 +42,16 @@ export async function POST(request: Request) {
     if (capture.status !== 'paid') throw new ApiError('The test payment was not completed.', 409);
     assertCaptureAmount(capture, record, false);
     await recordProviderCapture(supabase, record, capture);
-    const { error } = await supabase.rpc('fulfill_purchase', {
+    const eventId = providerEventId(runtime, purchaseId, 'paid', capture.captureId);
+    const { error } = await supabase.rpc('fulfill_purchase_verified', {
       p_purchase_id: purchaseId,
       p_provider: runtime.recordProvider,
-      p_provider_event_id: providerEventId(runtime, purchaseId, 'paid', capture.captureId),
+      p_provider_event_id: eventId,
       p_status: 'paid',
       p_provider_customer_id: capture.payerId,
       p_provider_reference_id: capture.providerReference,
       p_payload: safeProviderPayload({ event_type: 'sandbox.purchase.paid', capture_id: capture.captureId }),
+      p_verification: verifiedEventMetadata(runtime, 'mock_capture', eventId),
     });
     if (error) throw error;
     return Response.json({ ok: true });

@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+
+async function samplePdf() {
+  const document = await PDFDocument.create();
+  const page = document.addPage([400, 200]);
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  page.drawText('ApplyKit OCR smoke test', { x: 30, y: 100, size: 24, font });
+  return Buffer.from(await document.save());
+}
+
+async function samplePng(page: Page) {
+  const encoded = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 100;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, 200, 100);
+    context.fillStyle = 'black';
+    context.fillRect(20, 20, 100, 50);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  return Buffer.from(encoded, 'base64');
+}
+
+async function uploadPdf(page: Page, bytes: Buffer) {
+  await page.locator('input[type=file][accept*="pdf"]').setInputFiles({
+    name: 'sample.pdf', mimeType: 'application/pdf', buffer: bytes,
+  });
+}
+
+async function download(page: Page, name: string) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name, exact: true }).click();
+  const download = await pending;
+  const path = await download.path();
+  if (!path) throw new Error(`Download ${download.suggestedFilename()} has no local path`);
+  return { download, bytes: await readFile(path) };
+}
+
+test('public tool routes render without browser errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  for (const route of [
+    '/', '/pdf/ocr', '/pdf/redact', '/pdf/rotate', '/pdf/organize',
+    '/pdf/watermark', '/pdf/page-numbers', '/image/crop', '/image/rotate', '/image/batch', '/billing',
+  ]) {
+    const response = await page.goto(route);
+    expect(response?.ok(), route).toBeTruthy();
+    await expect(page.locator('h1').first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('PDF rotation produces a rotated downloadable PDF', async ({ page }) => {
+  await page.goto('/pdf/rotate');
+  await uploadPdf(page, await samplePdf());
+  const process = page.getByRole('button', { name: 'Rotate PDF', exact: true });
+  await expect(process).toBeEnabled();
+  await process.click();
+  await expect(page.getByText('Ready to download', { exact: true })).toBeVisible();
+  const { download: file, bytes } = await download(page, 'Download PDF');
+  expect(file.suggestedFilename()).toBe('sample-rotated.pdf');
+  const output = await PDFDocument.load(bytes);
+  expect(output.getPageCount()).toBe(1);
+  expect(output.getPage(0).getRotation().angle).toBe(90);
+});
+
+test('permanent redaction produces a new image-only PDF', async ({ page }) => {
+  await page.goto('/pdf/redact');
+  await uploadPdf(page, await samplePdf());
+  const process = page.getByRole('button', { name: 'Permanently redact PDF', exact: true });
+  await expect(process).toBeEnabled();
+  await process.click();
+  await expect(page.getByText('Ready to download', { exact: true })).toBeVisible();
+  const { download: file, bytes } = await download(page, 'Download PDF');
+  expect(file.suggestedFilename()).toBe('sample-redacted.pdf');
+  const output = await PDFDocument.load(bytes);
+  expect(output.getPageCount()).toBe(1);
+  expect(bytes.length).toBeGreaterThan(1000);
+});
+
+test('image crop honors percentages and downloads the result', async ({ page }) => {
+  await page.goto('/image/crop');
+  const image = await samplePng(page);
+  await page.locator('input[type=file]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: image });
+  await page.locator('#crop-x').fill('0');
+  await page.locator('#crop-y').fill('0');
+  await page.locator('#crop-width').fill('50');
+  await page.locator('#crop-height').fill('50');
+  await page.getByRole('button', { name: 'Crop image', exact: true }).click();
+  await expect(page.getByText('100 × 50 px', { exact: false })).toBeVisible();
+  const { download: file } = await download(page, 'Download result');
+  expect(file.suggestedFilename()).toBe('sample-cropped.png');
+});
+
+test('batch image crop packages both outputs and a README', async ({ page }) => {
+  await page.goto('/image/batch');
+  const image = await samplePng(page);
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: image },
+    { name: 'two.png', mimeType: 'image/png', buffer: image },
+  ]);
+  await page.locator('#batch-action').selectOption('crop');
+  await page.locator('#batch-format').selectOption('image/png');
+  await page.getByRole('button', { name: 'Create ZIP', exact: true }).click();
+  await expect(page.getByText('Ready to download', { exact: true })).toBeVisible();
+  const { download: file, bytes } = await download(page, 'Download result');
+  expect(file.suggestedFilename()).toBe('applykit-image-batch.zip');
+  const zip = await JSZip.loadAsync(bytes);
+  expect(Object.keys(zip.files).sort()).toEqual(['01-one.png', '02-two.png', 'README.txt']);
+  expect(await zip.file('README.txt')?.async('string')).toContain('processed locally');
+});
+
+test('OCR runs with local assets and makes no external processing request', async ({ page }) => {
+  const externalRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (/^https?:/i.test(url) && !url.startsWith('http://127.0.0.1:3000/') && !url.startsWith('http://localhost:3000/')) {
+      externalRequests.push(url);
+    }
+  });
+  await page.goto('/pdf/ocr');
+  await uploadPdf(page, await samplePdf());
+  await page.getByRole('button', { name: 'Recognize text', exact: true }).click();
+  const text = page.locator('textarea').first();
+  await expect(text).toHaveValue(/ApplyKit OCR smoke test/, { timeout: 180_000 });
+  expect(externalRequests).toEqual([]);
+});
+
+test('unverified passport categories keep local upload available but crop gated', async ({ page }) => {
+  await page.goto('/passport-photo-maker');
+  await page.locator('#photo-country').selectOption('US');
+  await expect(page.locator('#photo-category')).toBeDisabled();
+  await expect(page.locator('#photo-category')).toContainText('Requirements being verified');
+  const image = await samplePng(page);
+  await page.locator('input[type=file]').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: image });
+  await expect(page.getByAltText('Passport photo upload preview')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Crop to official specification', exact: true })).toBeDisabled();
+});
+
+test('background removal remains explicitly gated and has no upload control', async ({ page }) => {
+  await page.goto('/background-remover');
+  await expect(page.getByText('Phase 0 gate', { exact: true })).toBeVisible();
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.getByText('No background-removal model is approved for the MVP yet.', { exact: false })).toBeVisible();
+});
+
+test('PDF signing is clearly a visible stamp, not certificate signing', async ({ page }) => {
+  await page.goto('/pdf/sign');
+  await uploadPdf(page, await samplePdf());
+  await page.locator('#pdf-signer-name').fill('Local TestSigner');
+  await page.getByRole('button', { name: 'Add visible signature', exact: true }).click();
+  await expect(page.getByText('Visible signature stamp added locally. This is not a cryptographic digital signature.', { exact: true })).toBeVisible();
+  const { download: file, bytes } = await download(page, 'Download PDF');
+  expect(file.suggestedFilename()).toBe('sample-signed.pdf');
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+});
+
+test('download authorization rejects an unauthenticated request', async ({ request }) => {
+  const response = await request.post('/api/downloads', {
+    data: { action: 'authorize', tool: 'pdf-ocr-docx', idempotencyKey: 'unauthenticated-e2e' },
+  });
+  expect(response.status()).toBe(401);
+});

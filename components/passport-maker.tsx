@@ -1,11 +1,13 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { WORLD_COUNTRIES } from '@/lib/countries';
-import { categoriesForCountry, PHOTO_DISCLAIMER } from '@/lib/photo-specs';
+import { categoriesForCountry, launchEnabledPhotoSpecs, PHOTO_DISCLAIMER } from '@/lib/photo-specs';
 import { formatBytes } from '@/lib/image';
 
 export function PassportMaker() {
+  const searchParams = useSearchParams();
   const [countryCode, setCountryCode] = useState('');
   const [specSlug, setSpecSlug] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -14,6 +16,15 @@ export function PassportMaker() {
   const categories = useMemo(() => countryCode ? categoriesForCountry(countryCode) : [], [countryCode]);
   const selectedSpec = categories.find((spec) => spec.slug === specSlug);
   const country = WORLD_COUNTRIES.find((item) => item.code === countryCode);
+
+  useEffect(() => {
+    const slug = searchParams.get('spec');
+    const spec = launchEnabledPhotoSpecs.find((item) => item.slug === slug);
+    if (spec) {
+      setCountryCode(spec.countryCode);
+      setSpecSlug(spec.slug);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!file) {

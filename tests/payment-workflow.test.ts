@@ -64,7 +64,8 @@ describe('payment workflow safeguards', () => {
   it('keeps generic HMAC events sandbox-only and uses native PayPal verification', () => {
     expect(genericWebhook).toContain("provider !== 'sandbox'");
     expect(paypalWebhook).toContain('verifyWebhook(event, request.headers)');
-    expect(paypalWebhook).toContain('assertCaptureAmount');
+    expect(paypalWebhook).toContain('captureAmountMatches');
+    expect(paypalWebhook).toContain('manualReview');
     expect(paypalWebhook).not.toContain('verifyWebhookSignature');
   });
 });
