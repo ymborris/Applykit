@@ -1,4 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
+import JSZip from 'jszip';
 import { fileToPngBlob } from '@/lib/image';
 import { blobFromBytes } from '@/lib/blob';
 
@@ -19,6 +20,15 @@ export async function imagesToPdf(files: File[]): Promise<Blob> {
   }
 
   return blobFromBytes(await document.save());
+}
+
+/** Package one combined image PDF for multi-image selections. */
+export async function imagesToPdfZip(files: File[], pdf?: Blob): Promise<Blob> {
+  if (files.length < 2) throw new Error('A ZIP is only needed when more than one image is selected.');
+  const combined = pdf ?? await imagesToPdf(files);
+  const zip = new JSZip();
+  zip.file('applykit-images.pdf', combined);
+  return zip.generateAsync({ type: 'blob' });
 }
 
 export async function mergePdfs(files: File[]): Promise<Blob> {

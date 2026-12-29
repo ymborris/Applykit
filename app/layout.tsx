@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { SiteHeader } from '@/components/site-header';
 import './globals.css';
 import './interface.css';
@@ -24,6 +25,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <p>CV Maker, Passport Photo Maker &amp; PDF Tools</p>
             </div>
             <p>Files are processed in your browser whenever a tool is available. No government acceptance is guaranteed.</p>
+            <nav aria-label="Footer tools">
+              <Link href="/brand-kit">Brand Kit</Link>
+              <Link href="/seller/studio">Seller Studio</Link>
+              <Link href="/application-tracker">Application Tracker</Link>
+              <Link href="/ats-checker">ATS Keyword Tracker</Link>
+              <Link href="/pdf/organize">Rearrange PDF pages</Link>
+              <Link href="/#tool-directory">All Tools</Link>
+            </nav>
           </div>
         </footer>
       </body>

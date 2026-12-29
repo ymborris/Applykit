@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { createProfilePdf } from '@/lib/document-pdf';
 import { emptyProfile } from '@/lib/profile';
+import { modernCvTemplates } from '@/lib/cv-templates';
 
 describe('local profile PDF export', () => {
   it('creates a readable CV PDF without a server', async () => {
@@ -15,5 +16,14 @@ describe('local profile PDF export', () => {
     const document = await PDFDocument.load(await blob.arrayBuffer());
     expect(document.getPageCount()).toBeGreaterThan(0);
     expect(blob.type).toBe('application/pdf');
+  });
+
+  it('provides four modern PDF layouts with Unicode text', async () => {
+    expect(modernCvTemplates).toHaveLength(4);
+    for (const template of modernCvTemplates) {
+      const blob = await createProfilePdf({ ...emptyProfile, fullName: 'Zoë — Douala', summary: 'Café profile' }, 'cv', { template: template.id });
+      const document = await PDFDocument.load(await blob.arrayBuffer());
+      expect(document.getPageCount()).toBeGreaterThan(0);
+    }
   });
 });

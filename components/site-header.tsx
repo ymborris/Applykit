@@ -6,6 +6,10 @@ const links = [
   { href: '/image-to-pdf', label: 'PDF Tools' },
   { href: '/image/converter', label: 'Image Tools' },
   { href: '/cv-maker', label: 'CV & Letters' },
+  { href: '/brand-kit', label: 'Brand Kit' },
+  { href: '/seller/studio', label: 'Seller Studio' },
+  { href: '/application-tracker', label: 'Application Tracker' },
+  { href: '/ats-checker', label: 'ATS Keyword Tracker' },
   { href: '/#tool-directory', label: 'All Tools' },
   { href: '/billing', label: 'Billing' },
 ];

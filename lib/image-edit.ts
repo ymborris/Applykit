@@ -67,9 +67,22 @@ export async function cropImage(file: Blob, crop: CropFraction, format: ImageFor
   } finally { closeImageSource(source); }
 }
 
-export function normalizeImageRotation(angle: number): 0 | 90 | 180 | 270 {
-  if (!Number.isFinite(angle) || angle % 90 !== 0) throw new Error('Rotation must be a multiple of 90 degrees.');
-  return ((angle % 360) + 360) % 360 as 0 | 90 | 180 | 270;
+export function normalizeImageRotation(angle: number): number {
+  if (!Number.isFinite(angle)) throw new Error('Rotation must be a finite number of degrees.');
+  return ((angle % 360) + 360) % 360;
+}
+
+export function rotatedImageDimensions(width: number, height: number, angle: number): { width: number; height: number } {
+  const rotation = normalizeImageRotation(angle);
+  if (rotation === 0 || rotation === 180) return { width, height };
+  if (rotation === 90 || rotation === 270) return { width: height, height: width };
+  const radians = rotation * Math.PI / 180;
+  const cosine = Math.abs(Math.cos(radians));
+  const sine = Math.abs(Math.sin(radians));
+  return {
+    width: Math.max(1, Math.ceil(width * cosine + height * sine)),
+    height: Math.max(1, Math.ceil(width * sine + height * cosine)),
+  };
 }
 
 export async function rotateImage(file: Blob, angle: number, format: ImageFormat = 'image/png', quality = 0.92): Promise<ImageEditResult> {
@@ -79,12 +92,80 @@ export async function rotateImage(file: Blob, angle: number, format: ImageFormat
   try {
     const sourceWidth = imageWidth(source);
     const sourceHeight = imageHeight(source);
-    const swaps = rotation === 90 || rotation === 270;
-    const { canvas, context } = makeCanvas(swaps ? sourceHeight : sourceWidth, swaps ? sourceWidth : sourceHeight);
+    const dimensions = rotatedImageDimensions(sourceWidth, sourceHeight, rotation);
+    const { canvas, context } = makeCanvas(dimensions.width, dimensions.height);
     context.translate(canvas.width / 2, canvas.height / 2);
     context.rotate(rotation * Math.PI / 180);
     context.drawImage(source, -sourceWidth / 2, -sourceHeight / 2);
     return { blob: await canvasToBlob(canvas, format, quality), width: canvas.width, height: canvas.height };
+  } finally { closeImageSource(source); }
+}
+
+function hexColor(value: string): [number, number, number] {
+  const match = value.match(/^#([0-9a-f]{6})$/i);
+  if (!match) throw new Error('Background color must be a six-digit hex color such as #ffffff.');
+  const number = Number.parseInt(match[1], 16);
+  return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+}
+
+/** Trim a uniform border using a reviewable, deterministic pixel heuristic. */
+export async function autoCropImage(file: Blob, format: ImageFormat = 'image/png', quality = 0.92, threshold = 24): Promise<ImageEditResult> {
+  if (typeof window === 'undefined') throw new Error('Auto-crop is only available in a browser.');
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 255) throw new Error('Auto-crop tolerance must be between 0 and 255.');
+  const source = await loadImageFile(file);
+  try {
+    const sourceWidth = imageWidth(source);
+    const sourceHeight = imageHeight(source);
+    const scale = Math.min(1, 1200 / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const { canvas, context } = makeCanvas(width, height);
+    context.drawImage(source, 0, 0, width, height);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    const corner = (x: number, y: number): number[] => {
+      const offset = (y * width + x) * 4;
+      return [pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]];
+    };
+    const corners = [corner(0, 0), corner(width - 1, 0), corner(0, height - 1), corner(width - 1, height - 1)];
+    const background = [0, 1, 2, 3].map((channel) => corners.reduce((total, color) => total + color[channel], 0) / corners.length);
+    let x0 = width; let y0 = height; let x1 = -1; let y1 = -1;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const offset = (y * width + x) * 4;
+        const distance = Math.sqrt([0, 1, 2].reduce((total, channel) => total + (pixels[offset + channel] - background[channel]) ** 2, 0));
+        if (pixels[offset + 3] < 245 || distance > threshold) {
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+      }
+    }
+    if (x1 < x0 || y1 < y0) return cropImage(file, { x: 0, y: 0, width: 1, height: 1 }, format, quality);
+    const padding = 2;
+    const left = Math.max(0, x0 - padding) / width;
+    const top = Math.max(0, y0 - padding) / height;
+    const right = Math.min(width, x1 + padding + 1) / width;
+    const bottom = Math.min(height, y1 + padding + 1) / height;
+    return cropImage(file, { x: left, y: top, width: right - left, height: bottom - top }, format, quality);
+  } finally { closeImageSource(source); }
+}
+
+/** Make a user-selected solid background transparent without an AI model. */
+export async function removeSolidBackground(file: Blob, color = '#ffffff', tolerance = 32): Promise<ImageEditResult> {
+  if (typeof window === 'undefined') throw new Error('Background removal is only available in a browser.');
+  const target = hexColor(color);
+  if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 255) throw new Error('Color tolerance must be between 0 and 255.');
+  const source = await loadImageFile(file);
+  try {
+    const width = imageWidth(source); const height = imageHeight(source);
+    const { canvas, context } = makeCanvas(width, height);
+    context.drawImage(source, 0, 0, width, height);
+    const image = context.getImageData(0, 0, width, height);
+    for (let offset = 0; offset < image.data.length; offset += 4) {
+      if (!image.data[offset + 3]) continue;
+      const distance = Math.sqrt([0, 1, 2].reduce((total, channel) => total + (image.data[offset + channel] - target[channel]) ** 2, 0));
+      if (distance <= tolerance) image.data[offset + 3] = 0;
+    }
+    context.putImageData(image, 0, 0);
+    return { blob: await canvasToBlob(canvas, 'image/png'), width, height };
   } finally { closeImageSource(source); }
 }
 
@@ -141,9 +222,9 @@ export async function createImageBatchZip(files: File[], options: BatchImageOpti
         if (options.maintainAspect !== false) height = Math.max(1, Math.round(width * sourceHeight / sourceWidth));
       }
       if (options.action === 'rotate') {
-        const swaps = rotation === 90 || rotation === 270;
-        width = swaps ? sourceHeight : sourceWidth;
-        height = swaps ? sourceWidth : sourceHeight;
+        const dimensions = rotatedImageDimensions(sourceWidth, sourceHeight, rotation);
+        width = dimensions.width;
+        height = dimensions.height;
       }
       const { canvas, context } = makeCanvas(width, height);
       if (options.action === 'rotate') {

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   connectedComponents,
   deduplicateVisualRegions,
+  layoutOcrText,
   mergeNearbyRegions,
   normalizeOcrBlocks,
   regionsFromForeground,
+  type OcrLine,
   type VisualRegion,
 } from '@/lib/ocr-layout';
 
@@ -47,6 +49,17 @@ describe('OCR layout normalization', () => {
     expect(result.lines[0].text).toBe('Hello world');
     expect(result.lines[0].confidence).toBe(90);
     expect(normalizeOcrBlocks(null).blocks).toEqual([]);
+  });
+  it('joins scattered words on a row and reads separated columns in order', () => {
+    const line = (text: string, x0: number, y0: number, x1: number, y1: number): OcrLine => ({
+      text, confidence: 90, bbox: { x0, y0, x1, y1 }, words: [], kind: 'text',
+    });
+    expect(layoutOcrText([line('world', 50, 0, 90, 20), line('Hello', 0, 0, 40, 20)], 100, 100)).toBe('Hello world');
+    const columns = layoutOcrText([
+      line('Right top', 110, 0, 190, 20), line('Left bottom', 0, 60, 80, 80),
+      line('Right bottom', 110, 60, 190, 80), line('Left top', 0, 0, 80, 20),
+    ], 200, 120);
+    expect(columns.split('\n').filter(Boolean)).toEqual(['Left top', 'Left bottom', 'Right top', 'Right bottom']);
   });
 });
 

@@ -1,6 +1,7 @@
 import { renderPdfPages, type PdfProcessingOptions } from '@/lib/pdf-processor';
 import {
   normalizeOcrBlocks,
+  layoutOcrText,
   type OcrBlock,
   type OcrLine,
   type OcrWord,
@@ -133,9 +134,10 @@ function normalizePage(
     width: input.width,
     height: input.height,
   });
-  const text = typeof data.text === 'string' && data.text.trim()
+  const geometricText = layoutOcrText(normalized.lines, normalized.pageWidth, normalized.pageHeight);
+  const text = geometricText || (typeof data.text === 'string' && data.text.trim()
     ? data.text.trim()
-    : normalized.blocks.map((block) => block.text).filter(Boolean).join('\n\n').trim();
+    : normalized.blocks.map((block) => block.text).filter(Boolean).join('\n\n').trim());
   const confidence = Number(data.confidence);
   return {
     pageNumber,

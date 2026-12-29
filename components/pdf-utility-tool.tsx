@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ConversionNav } from '@/components/conversion-nav';
+import { PdfPreview } from '@/components/pdf-preview';
+import { ZipImagePreview } from '@/components/zip-image-preview';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { extractPdfText, pdfToImages } from '@/lib/pdf-processor';
 import { pdfToWord } from '@/lib/pdf-word';
@@ -49,7 +51,9 @@ export function PdfUtilityTool({ mode }: { mode: PdfUtilityMode }) {
         setText(extracted);
         setResult(new Blob([extracted], { type: 'text/plain' }));
       } else if (mode === 'word') {
-        setResult(await pdfToWord(file));
+        const extracted = await extractPdfText(file);
+        setText(extracted);
+        setResult(await pdfToWord(file, extracted));
       } else {
         setResult(await pdfToImages(file));
       }
@@ -72,7 +76,7 @@ export function PdfUtilityTool({ mode }: { mode: PdfUtilityMode }) {
       <nav className="tool-tabs" aria-label="More PDF tools">
         <Link className={mode === 'text' ? 'active' : ''} href="/pdf/text">Text</Link>
         <Link href="/pdf/ocr">OCR</Link>
-        <Link href="/pdf/merge">Merge</Link><Link href="/pdf/split">Split</Link><Link href="/pdf/compress">Rewrite</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link>
+        <Link href="/pdf/merge">Merge</Link><Link href="/pdf/split">Split</Link><Link href="/pdf/compress">Rewrite</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Rearrange / reorder</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link>
       </nav>
       <div className="grid-2">
         <section className="card">
@@ -88,6 +92,8 @@ export function PdfUtilityTool({ mode }: { mode: PdfUtilityMode }) {
         <section className="card">
           <h2>Output</h2>
           {result ? <div className="notice notice-success"><strong>Ready to download</strong><p className="small">{formatBytes(result.size)} · {result.type || options.type}</p></div> : <p className="small muted">Your processed output will appear here.</p>}
+          <PdfPreview blob={file} label={mode === 'word' ? 'Source PDF and Word text preview' : 'Source PDF'} />
+          {mode === 'images' ? <ZipImagePreview blob={result} label="Exported PDF page" /> : null}
           {text ? <div className="document-preview" style={{ maxHeight: 420, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{text}</div> : null}
           <div className="divider" /><p className="small muted">Review extracted text and page images before using them. OCR may be needed for scanned documents.</p>
         </section>

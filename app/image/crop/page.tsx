@@ -5,5 +5,5 @@ import { ToolShell } from '@/components/tool-shell';
 
 export const metadata: Metadata = { title: 'Crop Image' };
 export default function ImageCropPage() {
-  return <ToolShell eyebrow="IMAGE SUITE" title="Crop an image" description="Crop with free or common aspect ratios entirely in your browser."><ImageToolNav active="/image/crop" /><ImageEditTool mode="crop" /></ToolShell>;
+  return <ToolShell eyebrow="IMAGE SUITE" title="Crop an image" description="Use numeric, draggable box, or highlight crop with presets and custom aspect ratios entirely in your browser."><ImageToolNav active="/image/crop" /><ImageEditTool mode="crop" /></ToolShell>;
 }

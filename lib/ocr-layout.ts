@@ -234,6 +234,55 @@ export function normalizeOcrBlocks(
   return { blocks, lines, words, pageWidth, pageHeight };
 }
 
+function byReadingPosition(a: OcrLine, b: OcrLine): number {
+  return a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0;
+}
+
+function verticalOverlap(a: BoundingBox, b: BoundingBox): number {
+  return Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+}
+
+/**
+ * Turn scattered OCR lines into a readable, editable text layout. Lines on the
+ * same visual row are joined; clearly separated columns are read independently.
+ * This is deterministic geometry, not an AI rewrite of the recognized text.
+ */
+export function layoutOcrText(lines: OcrLine[], pageWidth = 0, pageHeight = 0): string {
+  const usable = lines.filter((line) => line.text.trim()).sort(byReadingPosition);
+  if (!usable.length) return '';
+  if (usable.length === 1) return usable[0].text.trim();
+
+  const width = pageWidth || Math.max(...usable.map((line) => line.bbox.x1));
+  const height = pageHeight || Math.max(...usable.map((line) => line.bbox.y1));
+  const left = usable.filter((line) => (line.bbox.x0 + line.bbox.x1) / 2 < width / 2 && boxWidth(line.bbox) < width * 0.7);
+  const right = usable.filter((line) => (line.bbox.x0 + line.bbox.x1) / 2 >= width / 2 && boxWidth(line.bbox) < width * 0.7);
+  const leftEdge = left.length ? Math.max(...left.map((line) => line.bbox.x1)) : 0;
+  const rightEdge = right.length ? Math.min(...right.map((line) => line.bbox.x0)) : width;
+  const columns = left.length >= 2 && right.length >= 2 && rightEdge > leftEdge + width * 0.04;
+  const ordered = columns
+    ? [...left.sort(byReadingPosition), ...right.sort(byReadingPosition)]
+    : usable;
+
+  const rows: OcrLine[][] = [];
+  for (const line of ordered) {
+    const row = rows[rows.length - 1];
+    const overlaps = row?.some((candidate) => verticalOverlap(candidate.bbox, line.bbox) > Math.min(boxHeight(candidate.bbox), boxHeight(line.bbox)) * 0.45) ?? false;
+    if (row?.length && overlaps && !columns) row.push(line);
+    else rows.push([line]);
+  }
+  const medianHeight = [...usable.map((line) => boxHeight(line.bbox))].sort((a, b) => a - b)[Math.floor(usable.length / 2)] || 12;
+  const output: string[] = [];
+  let previousBottom = 0;
+  for (const row of rows) {
+    const top = Math.min(...row.map((line) => line.bbox.y0));
+    const bottom = Math.max(...row.map((line) => line.bbox.y1));
+    if (previousBottom && top - previousBottom > Math.max(medianHeight * 1.35, height * 0.025)) output.push('');
+    output.push(row.sort((a, b) => a.bbox.x0 - b.bbox.x0).map((line) => line.text.trim()).join(' ').replace(/\s+/g, ' '));
+    previousBottom = bottom;
+  }
+  return output.join('\n').trim();
+}
+
 export type VisualRegion = {
   id: string;
   pageNumber: number;

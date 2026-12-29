@@ -1,10 +1,16 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { ocrResultToDocx, proofreadOcrText } from '@/lib/ocr-export';
+import { ocrResultToDocx, ocrResultToReviewedDocx, proofreadOcrText } from '@/lib/ocr-export';
 
 describe('proofread OCR export', () => {
   it('removes unreliable control characters without changing line breaks', () => {
     expect(proofreadOcrText('  Hello\u0000 world  \nNext line\t ')).toBe('Hello world\nNext line');
+  });
+
+  it('requires explicit review before creating a visual Word reproduction', async () => {
+    await expect(ocrResultToReviewedDocx({
+      pages: [{ pageNumber: 1, text: 'Review me', confidence: 90 }],
+    }, [], [], { reviewed: false })).rejects.toThrow('Review');
   });
 
   it('creates a real DOCX containing the edited page text', async () => {

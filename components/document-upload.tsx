@@ -31,20 +31,24 @@ function supported(file: File): boolean {
     || /\.(pdf|docx|png|jpe?g|webp|gif|bmp|avif)$/i.test(name);
 }
 
-export function DocumentUploadPanel({ onApply }: { onApply: (fields: Partial<Profile>) => void }) {
+export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
+  onAutoFill: (fields: Partial<Profile>) => void;
+  onApprove: () => void;
+  approvalStatus: 'none' | 'pending' | 'approved';
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [results, setResults] = useState<ExtractedDocument[]>([]);
-  const [selected, setSelected] = useState<ExtractableProfileField[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState(false);
+  const approved = approvalStatus === 'approved';
 
   function chooseFiles(selectedFiles: FileList | File[] | null) {
     const next = selectedFiles ? Array.from(selectedFiles) : [];
-    setError(''); setNotice(''); setResults([]); setSelected([]);
+    setError(''); setNotice(''); setResults([]);
     if (!next.length) { setFiles([]); return; }
     if (next.length > 5) { setError('Choose up to five documents at a time.'); setFiles([]); return; }
     if (next.some((file) => !supported(file))) { setError('Choose PDF, DOCX, or image documents.'); setFiles([]); return; }
@@ -54,7 +58,7 @@ export function DocumentUploadPanel({ onApply }: { onApply: (fields: Partial<Pro
 
   async function extract() {
     if (!files.length || busy) return;
-    setBusy(true); setError(''); setNotice(''); setResults([]); setSelected([]);
+    setBusy(true); setError(''); setNotice(''); setResults([]);
     const extracted: ExtractedDocument[] = [];
     try {
       for (let index = 0; index < files.length; index += 1) {
@@ -67,8 +71,16 @@ export function DocumentUploadPanel({ onApply }: { onApply: (fields: Partial<Pro
         }
       }
       setResults(extracted);
-      if (extracted.length) setNotice('Extraction complete locally. Review the text and choose any fields to apply.');
-      else if (!error) setError('No readable text was found in the selected documents.');
+      const combined = extracted.reduce<Partial<Profile>>((current, result) => ({ ...current, ...result.candidates }), {});
+      if (Object.keys(combined).length) {
+        // Populate the form immediately, but keep the import in a pending
+        // review state until the visitor explicitly approves it below.
+        onAutoFill(combined);
+        setNotice('Extracted fields were auto-filled. Review them in the form below, then approve the import before saving or downloading.');
+      } else {
+        setNotice('Extraction complete locally. No labeled CV fields were found; review the text and enter details manually.');
+      }
+      if (!extracted.length && !error) setError('No readable text was found in the selected documents.');
     } finally {
       setBusy(false); setStatus('');
     }
@@ -77,24 +89,14 @@ export function DocumentUploadPanel({ onApply }: { onApply: (fields: Partial<Pro
   const merged = results.reduce<Partial<Profile>>((current, result) => ({ ...current, ...result.candidates }), {});
   const entries = Object.entries(merged) as Array<[ExtractableProfileField, string]>;
 
-  function toggle(field: ExtractableProfileField) {
-    setSelected((current) => current.includes(field) ? current.filter((item) => item !== field) : [...current, field]);
-  }
-
-  function apply() {
-    const fields: Partial<Profile> = {};
-    for (const field of selected) {
-      const value = merged[field];
-      if (typeof value === 'string') fields[field] = value;
-    }
-    if (!Object.keys(fields).length) return;
-    onApply(fields);
-    setNotice('Reviewed fields were added to the CV profile. Check them before saving or downloading.');
-    setSelected([]);
+  function approve() {
+    if (!entries.length) return;
+    onApprove();
+    setNotice('Import approved. The auto-filled fields are ready for your final review and download.');
   }
 
   function clear() {
-    setFiles([]); setResults([]); setSelected([]); setError(''); setNotice(''); setStatus('');
+    setFiles([]); setResults([]); setError(''); setNotice(''); setStatus('');
     if (inputRef.current) inputRef.current.value = '';
   }
 
@@ -126,13 +128,13 @@ export function DocumentUploadPanel({ onApply }: { onApply: (fields: Partial<Pro
       </div>
       {results.length ? <div className="extracted-review">
         <h3>Review extracted text</h3>
-        <p className="small muted">Nothing has been added to your profile yet. OCR and document parsing can make mistakes.</p>
+        <p className="small muted">Labeled fields have been auto-filled in the CV form. Nothing is approved for export until you review the form and choose the approval button below.</p>
         {results.map((result, index) => <details key={`${result.name}-${index}`} className="extracted-document"><summary>{result.name} · {result.method}</summary><pre>{result.text}</pre></details>)}
         {entries.length ? <>
-          <h3>Fields found in labeled text</h3>
-          <p className="small muted">Select only the fields you want to copy into the CV. Degrees, dates, and study duration are never AI-suggested.</p>
-          <div className="extracted-fields">{entries.map(([field, value]) => <label className="checkbox-row extracted-field" key={field}><input type="checkbox" checked={selected.includes(field)} onChange={() => toggle(field)} /><span><strong>{fieldLabels[field]}</strong><span>{value}</span></span></label>)}</div>
-          <div className="form-actions"><button className="button button-primary" type="button" onClick={apply} disabled={!selected.length}>Apply reviewed fields</button></div>
+          <h3>Auto-filled fields — review required</h3>
+          <p className="small muted">Check every value in the form below. Degrees, dates, and study duration are never AI-suggested.</p>
+          <div className="extracted-fields">{entries.map(([field, value]) => <div className="extracted-field" key={field}><strong>{fieldLabels[field]}</strong><span>{value}</span></div>)}</div>
+          <div className="form-actions"><button className="button button-primary" type="button" onClick={approve} disabled={approved}>{approved ? 'Import approved' : 'Approve extracted fields & continue'}</button></div>
         </> : <div className="notice">No labeled profile fields were found. Review the extracted text above and enter the details manually.</div>}
       </div> : null}
     </section>

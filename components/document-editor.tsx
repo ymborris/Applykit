@@ -7,13 +7,13 @@ import { Icon } from '@/components/icons';
 import { createProfilePdf } from '@/lib/document-pdf';
 import { downloadBlob } from '@/lib/image';
 import { emptyProfile, importedFieldsAfterEdit, profileToText, type Profile } from '@/lib/profile';
+import { isCvTemplate, modernCvTemplates, type CvTemplate } from '@/lib/cv-templates';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 import type { AiField } from '@/lib/ai-policy';
 
 const storageKey = 'applykit-profile-v1';
 const importedStorageKey = 'applykit-profile-imported-fields-v1';
 const templateKey = 'applykit-cv-template-v1';
-type CvTemplate = 'classic' | 'modern' | 'compact';
 
 const DocumentUploadPanel = dynamic(
   () => import('@/components/document-upload').then((module) => module.DocumentUploadPanel),
@@ -24,7 +24,8 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
   const { session, checked } = useSupabaseSession();
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [importedFields, setImportedFields] = useState<Set<keyof Profile>>(new Set());
-  const [template, setTemplate] = useState<CvTemplate>('classic');
+  const [template, setTemplate] = useState<CvTemplate>('modern');
+  const [importApproval, setImportApproval] = useState<'none' | 'pending' | 'approved'>('none');
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,7 +43,7 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
         }
       }
       const savedTemplate = window.localStorage.getItem(templateKey);
-      if (savedTemplate === 'classic' || savedTemplate === 'modern' || savedTemplate === 'compact') setTemplate(savedTemplate);
+      if (isCvTemplate(savedTemplate)) setTemplate(savedTemplate);
     } catch {
       setError('The locally saved profile could not be read.');
     } finally {
@@ -53,6 +54,7 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
   function update(field: keyof Profile, value: string, reviewedAi = false) {
     setProfile((current) => ({ ...current, [field]: value }));
     setImportedFields((current) => importedFieldsAfterEdit(current, field, value, reviewedAi));
+    if (importApproval === 'approved' && importedFields.has(field)) setImportApproval('pending');
     setSaved(false);
   }
 
@@ -63,7 +65,21 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
     setError('');
   }
 
+  function autoFillFields(fields: Partial<Profile>) {
+    applyFields(fields);
+    setImportApproval(Object.keys(fields).length ? 'pending' : 'none');
+  }
+
+  function approveImport() {
+    setImportApproval('approved');
+    setError('');
+  }
+
   function saveLocally() {
+    if (importApproval === 'pending') {
+      setError('Review the auto-filled fields and approve the document import before saving.');
+      return;
+    }
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(profile));
       window.localStorage.setItem(importedStorageKey, JSON.stringify([...importedFields]));
@@ -76,6 +92,10 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
   }
 
   async function download() {
+    if (importApproval === 'pending') {
+      setError('Review the auto-filled fields and approve the document import before downloading.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -114,7 +134,16 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
   return (
     <div className="document-editor">
       {importedFields.size ? <div className="notice"><strong>Document-imported text stays out of AI requests.</strong><p className="small">Clear and re-enter an imported field before using it as AI context. Your uploaded documents are never sent to a provider.</p></div> : null}
-      {mode === 'cv' ? <DocumentUploadPanel onApply={applyFields} /> : null}
+      {importApproval === 'pending' ? <div className="notice notice-warning" role="status"><strong>Review required before proceeding</strong><p className="small">Extracted fields are auto-filled below. Check them carefully and use “Approve extracted fields &amp; continue” in the import panel before saving or downloading.</p></div> : null}
+      {mode === 'cv' ? <section className="card cv-template-picker">
+        <div className="card-heading-row"><div><span className="eyebrow">CHOOSE YOUR LAYOUT</span><h2>Four modern CV templates</h2></div><Icon name="template" className="card-heading-icon" /></div>
+        <p className="small">Preview a style before uploading a document or creating your CV. Your selection also applies to the live preview and PDF.</p>
+        <div className="cv-template-grid">{modernCvTemplates.map((item) => <button type="button" className={`cv-template-card ${template === item.id ? 'active' : ''}`} key={item.id} aria-pressed={template === item.id} onClick={() => { setTemplate(item.id); setSaved(false); }}>
+          <span className={`cv-template-mini ${item.layout}`} aria-hidden="true"><span /><span /><span /><span /></span>
+          <strong>{item.name}</strong><small>{item.description}</small>
+        </button>)}</div>
+      </section> : null}
+      {mode === 'cv' ? <DocumentUploadPanel onAutoFill={autoFillFields} onApprove={approveImport} approvalStatus={importApproval} /> : null}
       <div className="grid-2 cv-editor-grid">
         <section className="card editor-card">
           <div className="card-heading-row">
@@ -141,9 +170,12 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
               <div className="field">
                 <label htmlFor="cv-template">CV style</label>
                 <select id="cv-template" value={template} onChange={(event) => { setTemplate(event.target.value as CvTemplate); setSaved(false); }}>
-                  <option value="classic">Classic</option>
-                  <option value="modern">Modern</option>
-                  <option value="compact">Compact</option>
+                  <option value="modern">Modern Studio</option>
+                  <option value="modern-sidebar">Modern Sidebar</option>
+                  <option value="modern-bold">Modern Bold</option>
+                  <option value="modern-clean">Modern Clean</option>
+                  <option value="classic">Classic (legacy)</option>
+                  <option value="compact">Compact (legacy)</option>
                 </select>
                 <small>Choose a lightweight layout for the local PDF preview and download.</small>
               </div>
@@ -161,8 +193,8 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
           )}
           {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
           <div className="form-actions">
-            <button className="button button-secondary" type="button" onClick={saveLocally} disabled={!loaded}>Save profile locally</button>
-            <button className="button button-primary" type="button" onClick={download} disabled={busy || !loaded}>{busy ? 'Creating PDF…' : 'Download PDF'}</button>
+            <button className="button button-secondary" type="button" onClick={saveLocally} disabled={!loaded || importApproval === 'pending'}>Save profile locally</button>
+            <button className="button button-primary" type="button" onClick={download} disabled={busy || !loaded || importApproval === 'pending'}>{busy ? 'Creating PDF…' : 'Download PDF'}</button>
             {saved ? <span className="notice notice-success small saved-notice">Saved in this browser</span> : null}
           </div>
         </section>

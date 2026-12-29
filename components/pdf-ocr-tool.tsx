@@ -11,7 +11,7 @@ import {
   type OcrResult,
 } from '@/lib/ocr';
 import { inspectPdfScans } from '@/lib/pdf-processor';
-import { ocrResultToDocx } from '@/lib/ocr-export';
+import { ocrResultToDocx, ocrResultToReviewedDocx } from '@/lib/ocr-export';
 import {
   analyzeVisualFile,
   createVisualMigrationPack,
@@ -42,10 +42,11 @@ type PendingDocx = {
   idempotencyKey: string;
   authorization?: DownloadAuthorization;
   downloadStarted: boolean;
+  reviewed: boolean;
 };
 
-function newPendingDocx(blob: Blob, name: string): PendingDocx {
-  return { blob, name, idempotencyKey: crypto.randomUUID(), downloadStarted: false };
+function newPendingDocx(blob: Blob, name: string, reviewed = false): PendingDocx {
+  return { blob, name, idempotencyKey: crypto.randomUUID(), downloadStarted: false, reviewed };
 }
 
 export function PdfOcrTool() {
@@ -64,6 +65,7 @@ export function PdfOcrTool() {
   const [analyses, setAnalyses] = useState<VisualPageAnalysis[]>([]);
   const [regions, setRegions] = useState<VisualRegion[]>([]);
   const [pendingDocx, setPendingDocx] = useState<PendingDocx | null>(null);
+  const [visualReviewApproved, setVisualReviewApproved] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +94,7 @@ export function PdfOcrTool() {
       return;
     }
     setError(''); setNotice(''); setResult(null); setProgress(null);
-    setAnalyses([]); setRegions([]); setPendingDocx(null);
+    setAnalyses([]); setRegions([]); setPendingDocx(null); setVisualReviewApproved(false);
     if (!selected) { setFile(null); return; }
     const pdf = isPdf(selected);
     if (!pdf && !selected.type.startsWith('image/')) {
@@ -117,7 +119,7 @@ export function PdfOcrTool() {
       return;
     }
     setBusy(true); setError(''); setNotice(''); setResult(null); setPendingDocx(null);
-    setAnalyses([]); setRegions([]);
+    setAnalyses([]); setRegions([]); setVisualReviewApproved(false);
     setProgress({ status: 'Preparing local OCR engine', progress: 0 });
     try {
       const recognized = isPdf(file)
@@ -159,7 +161,7 @@ export function PdfOcrTool() {
         setEditBusy(false);
       }
     }
-    setPendingDocx(null);
+    setPendingDocx(null); setVisualReviewApproved(false);
     setResult((current) => {
       if (!current) return current;
       const pages = current.pages.map((page) => page.pageNumber === pageNumber ? { ...page, text } : page);
@@ -172,7 +174,7 @@ export function PdfOcrTool() {
     downloadBlob(new Blob([result.text], { type: 'text/plain;charset=utf-8' }), outputName(file, 'ocr.txt'));
   }
 
-  async function exportDocxInternal() {
+  async function exportDocxInternal(includeVisuals = false) {
     if (!result || !file) return;
     setError(''); setNotice('');
     let pending = pendingDocx;
@@ -181,8 +183,10 @@ export function PdfOcrTool() {
       try {
         // Generate locally first. A failed OCR/DOCX operation never reserves a
         // credit or creates a paid download record.
-        const blob = await ocrResultToDocx(result);
-        pending = newPendingDocx(blob, outputName(file, 'proofread.docx'));
+        const blob = includeVisuals
+          ? await ocrResultToReviewedDocx(result, analyses, regions, { reviewed: visualReviewApproved })
+          : await ocrResultToDocx(result);
+        pending = newPendingDocx(blob, outputName(file, includeVisuals ? 'reviewed.docx' : 'proofread.docx'), includeVisuals);
         setPendingDocx(pending);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : 'The DOCX could not be created.');
@@ -193,6 +197,10 @@ export function PdfOcrTool() {
       }
     }
     if (!pending) return;
+    if (pending.reviewed !== includeVisuals) {
+      setError('Finish or release the current DOCX export before starting a different export type.');
+      return;
+    }
     if (!session) {
       setError('Sign in to authorize the paid DOCX export. Your local OCR and proofreading remain available without an account.');
       return;
@@ -229,7 +237,7 @@ export function PdfOcrTool() {
           released = true;
         } catch { /* retain the reservation for a safe retry/reconciliation */ }
       }
-      setPendingDocx(released ? newPendingDocx(current.blob, current.name) : current);
+      setPendingDocx(released ? newPendingDocx(current.blob, current.name, current.reviewed) : current);
       if (caught instanceof DownloadAuthorizationError && caught.status === 402) {
         setError('This export needs one credit or an active pass. Your proofread text is still available to download for free.');
       } else if (current.downloadStarted) {
@@ -242,11 +250,11 @@ export function PdfOcrTool() {
     }
   }
 
-  async function exportDocx() {
+  async function exportDocx(includeVisuals = false) {
     if (exportLock.current) return;
     exportLock.current = true;
     try {
-      await exportDocxInternal();
+      await exportDocxInternal(includeVisuals);
     } finally {
       exportLock.current = false;
     }
@@ -259,6 +267,7 @@ export function PdfOcrTool() {
       const next = await analyzeVisualFile(file, { pdf: isPdf(file) });
       setAnalyses(next);
       setRegions(next.flatMap((page) => page.regions));
+      setVisualReviewApproved(false);
       setNotice(`Found ${next.reduce((total, page) => total + page.regions.length, 0)} visual candidates. Review them before exporting any crop.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Visual analysis could not be completed.');
@@ -268,6 +277,7 @@ export function PdfOcrTool() {
   }
 
   function toggleRegion(id: string) {
+    setVisualReviewApproved(false);
     setRegions((current) => current.map((region) => region.id === id ? { ...region, included: !region.included } : region));
   }
 
@@ -285,9 +295,9 @@ export function PdfOcrTool() {
   const hasText = result?.pages.some((page) => page.text.trim()) ?? false;
   const includedRegions = regions.filter((region) => region.included && !region.duplicateOf).length;
   const docxActionLabel = pendingDocx?.downloadStarted
-    ? 'Confirm DOCX download'
+    ? `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX download`
     : pendingDocx?.authorization
-      ? 'Retry paid DOCX export'
+      ? `Retry paid ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX export`
       : editBusy
         ? 'Releasing reservation…'
         : 'Create paid DOCX (1 credit or active pass)';
@@ -297,7 +307,7 @@ export function PdfOcrTool() {
       <div className="tool-tabs">
         <Link className="active" href="/pdf/ocr">OCR</Link>
         <Link href="/pdf/text">Text</Link><Link href="/pdf/word">Word</Link><Link href="/pdf/images">Images</Link>
-        <Link href="/pdf/merge">Merge</Link><Link href="/pdf/split">Split</Link><Link href="/pdf/compress">Rewrite</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Organize</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link>
+        <Link href="/pdf/merge">Merge</Link><Link href="/pdf/split">Split</Link><Link href="/pdf/compress">Rewrite</Link><Link href="/pdf/rotate">Rotate</Link><Link href="/pdf/organize">Rearrange / reorder</Link><Link href="/pdf/watermark">Watermark</Link><Link href="/pdf/page-numbers">Page numbers</Link><Link href="/pdf/redact">Redact</Link><Link href="/pdf/protect">Protect</Link><Link href="/pdf/sign">Sign</Link>
       </div>
       <div className="grid-2">
         <section className="card">
@@ -329,7 +339,7 @@ export function PdfOcrTool() {
               <p className="small muted">{page.blocks?.length ?? 0} blocks · {page.lines?.length ?? 0} lines · {page.words?.length ?? 0} words{page.width && page.height ? ` · ${page.width}×${page.height}px` : ''}</p>
               <label className="field"><span className="field-label">Proofread page {page.pageNumber}</span><textarea rows={8} value={page.text} readOnly={Boolean(pendingDocx?.downloadStarted || editBusy)} onChange={(event) => { void updatePageText(page.pageNumber, event.target.value); }} /></label>
             </div>)}
-            <div className="form-actions"><button className="button button-primary" type="button" onClick={exportDocx} disabled={!hasText || docxBusy || busy || editBusy}>{docxBusy ? 'Preparing DOCX…' : docxActionLabel}</button></div>
+            <div className="form-actions"><button className="button button-primary" type="button" onClick={() => void exportDocx()} disabled={!hasText || docxBusy || busy || editBusy}>{docxBusy ? 'Preparing DOCX…' : docxActionLabel}</button></div>
             {!session ? <p className="small muted">Paid DOCX export requires an ApplyKit account and credit or active pass. <Link href="/account">Sign in</Link>. Free text download does not.</p> : null}
           </>}
           <div className="divider" />
@@ -337,6 +347,9 @@ export function PdfOcrTool() {
           <p className="small muted">Detect heuristic candidates locally, review each one, then export only selected crops. This is not automatic background removal or a guarantee of classification.</p>
           <div className="form-actions"><button className="button button-secondary" type="button" onClick={detectVisualRegions} disabled={!file || visualBusy || busy}>{visualBusy ? 'Analyzing…' : 'Detect visual elements'}</button><button className="button button-secondary" type="button" onClick={exportVisualPack} disabled={!includedRegions || visualBusy}>Export selected crops (ZIP)</button></div>
           {regions.length ? <ul className="file-list" style={{ marginTop: 12 }}>{regions.map((region) => <li key={region.id}><label className="checkbox-row"><input type="checkbox" checked={region.included && !region.duplicateOf} disabled={Boolean(region.duplicateOf)} onChange={() => toggleRegion(region.id)} /> Page {region.pageNumber} · {region.kind}{region.duplicateOf ? ' · duplicate' : ''}</label><span className="small mono">{Math.round(region.bbox.x0)}, {Math.round(region.bbox.y0)} → {Math.round(region.bbox.x1)}, {Math.round(region.bbox.y1)}</span></li>)}</ul> : null}
+          <div className="notice" style={{ marginTop: 16 }}><strong>Reviewed Word reproduction</strong><p className="small">Select images or stamps above, proofread the text, then explicitly approve the review. The reviewed export embeds only those selected crops and uses the same paid-export authorization as the standard DOCX.</p></div>
+          <label className="checkbox-row"><input type="checkbox" checked={visualReviewApproved} onChange={(event) => setVisualReviewApproved(event.target.checked)} /> I reviewed the OCR text and selected images/stamps</label>
+          <div className="form-actions"><button className="button button-primary" type="button" onClick={() => void exportDocx(true)} disabled={!hasText || !includedRegions || !visualReviewApproved || docxBusy || busy || editBusy || Boolean(pendingDocx)}>{docxBusy ? 'Preparing reviewed DOCX…' : 'Apply detected images/stamps & create reviewed Word document'}</button></div>
           <div className="divider" /><p className="small muted">OCR and visual analysis do not upload your document to ApplyKit, Supabase, or a processing API. Tesseract can misread text, especially on low-quality scans.</p>
         </section>
       </div>

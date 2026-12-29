@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createImageBatchZip, normalizeCrop, normalizeImageRotation } from '@/lib/image-edit';
+import { createImageBatchZip, normalizeCrop, normalizeImageRotation, rotatedImageDimensions } from '@/lib/image-edit';
 
 describe('image editing validation', () => {
   it('normalizes fractional crops to safe source pixel bounds', () => {
@@ -10,10 +10,14 @@ describe('image editing validation', () => {
     expect(() => normalizeCrop({ x: 0, y: 0, width: 0.5, height: 0.5 }, 200.5, 100)).toThrow('dimensions');
   });
 
-  it('accepts only quarter-turn rotations', () => {
+  it('normalizes quarter turns and custom angles with bounded output dimensions', () => {
     expect(normalizeImageRotation(-90)).toBe(270);
     expect(normalizeImageRotation(450)).toBe(90);
-    expect(() => normalizeImageRotation(45)).toThrow('multiple of 90');
+    expect(normalizeImageRotation(45)).toBe(45);
+    expect(normalizeImageRotation(-45)).toBe(315);
+    expect(rotatedImageDimensions(100, 50, 90)).toEqual({ width: 50, height: 100 });
+    expect(rotatedImageDimensions(100, 50, 45).width).toBeGreaterThan(100);
+    expect(rotatedImageDimensions(100, 50, 45).height).toBeGreaterThan(50);
   });
 
   it('rejects an empty batch before touching browser canvas APIs', async () => {

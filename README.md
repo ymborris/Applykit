@@ -17,7 +17,7 @@ A local-first ApplyKit MVP built with Next.js, React, TypeScript, and Supabase. 
 - PayPal Orders API REST routes support sandbox and explicitly enabled live configuration, approval redirects, authenticated capture, native PayPal webhook verification, capture amount checks, and capture refunds. Generic HMAC webhooks are restricted to sandbox events. Live mode requires production mode, matching live settings, explicit `ALLOW_LIVE_PAYMENTS=true`, live credentials, and an approved positive-price catalog; the migration's price anchors are inactive and do not enable a paid catalog.
 - Authenticated purchase receipts use the email provider framework. The default mock sends no email; real Resend delivery requires explicit opt-in and verified sender configuration. Supabase Auth continues to handle signup and magic-link email.
 - `/admin/hosting` is the private owner/admin control center with platform shortcuts, admin catalog visibility, hosting snapshot entry, and owner-only role management.
-- Background removal remains disabled pending its model quality/license gate. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
+- AI background removal remains disabled pending its model quality/license gate; manual solid-color removal and uniform-border auto-crop run locally. Owner test access does not bypass official photo, model, payment, deployment, or production MVP gates.
 - `netlify.toml` contains the current Next.js build settings (`npm run build`, `.next`) and leaves Netlify’s OpenNext adapter unpinned. Netlify was not available as a connected connector, so no Netlify deployment or DNS change was made.
 
 ## Run locally

@@ -1,5 +1,6 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 import { blobFromBytes } from '@/lib/blob';
+import { embedPdfFonts, sanitizePdfText, type PdfFontOptions } from '@/lib/pdf-font';
 import {
   closeImageSource,
   drawSource,
@@ -16,16 +17,6 @@ const margin = 54;
 type MammothModule = {
   extractRawText(input: { arrayBuffer: ArrayBuffer } | { buffer: Uint8Array }): Promise<{ value: string }>;
 };
-
-function pdfSafeText(value: string): string {
-  return value
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[\u2013\u2014]/g, '-')
-    .replace(/[\u2022]/g, '-')
-    .replace(/\r/g, '')
-    .replace(/[^\x09\x0A\x20-\xFF]/g, '?');
-}
 
 function wrapLine(font: import('pdf-lib').PDFFont, text: string, size: number, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -54,13 +45,13 @@ function wrapLine(font: import('pdf-lib').PDFFont, text: string, size: number, m
 }
 
 /** Render extracted text to a simple, readable PDF without a server. */
-export async function textToPdf(text: string): Promise<Blob> {
-  if (!text.trim()) throw new Error('There is no readable text to convert.');
+export async function textToPdf(text: string, options: PdfFontOptions = {}): Promise<Blob> {
+  const safeText = sanitizePdfText(text);
+  if (!safeText.trim()) throw new Error('There is no readable text to convert.');
   const document = await PDFDocument.create();
   document.setTitle('ApplyKit document conversion');
   document.setProducer('ApplyKit browser-local document conversion');
-  const regular = await document.embedFont(StandardFonts.Helvetica);
-  const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const { regular, bold } = await embedPdfFonts(document, safeText, options);
   let page = document.addPage([pageWidth, pageHeight]);
   let y = pageHeight - margin;
 
@@ -73,7 +64,7 @@ export async function textToPdf(text: string): Promise<Blob> {
 
   function drawLine(value: string, size = 11, isBold = false) {
     const font = isBold ? bold : regular;
-    const lines = wrapLine(font, pdfSafeText(value), size, pageWidth - margin * 2);
+    const lines = wrapLine(font, value, size, pageWidth - margin * 2);
     for (const line of lines) {
       newPageIfNeeded(size + 6);
       page.drawText(line || ' ', { x: margin, y: y - size, size, font, color: rgb(0.09, 0.14, 0.24) });
@@ -81,7 +72,7 @@ export async function textToPdf(text: string): Promise<Blob> {
     }
   }
 
-  const lines = pdfSafeText(text).split('\n');
+  const lines = safeText.split('\n');
   lines.forEach((line, index) => {
     if (!line.trim()) {
       y -= 7;
@@ -113,15 +104,37 @@ export async function extractDocxText(file: Blob): Promise<string> {
 }
 
 /** Convert a DOCX to a simplified PDF using only local text extraction. */
-export async function wordToPdf(file: Blob): Promise<Blob> {
-  return textToPdf(await extractDocxText(file));
+export async function wordToPdf(file: Blob, options: PdfFontOptions = {}): Promise<Blob> {
+  return textToPdf(await extractDocxText(file), options);
 }
 
-/** Render a simplified Word text extraction to a ZIP of page images locally. */
-export async function wordToImages(file: Blob) {
-  const pdf = await wordToPdf(file);
-  const { pdfToImages } = await import('@/lib/pdf-processor');
-  return pdfToImages(pdf);
+async function embeddedDocxImagesToZip(file: Blob): Promise<Blob | null> {
+  const { default: JSZip } = await import('jszip');
+  const source = await JSZip.loadAsync(await file.arrayBuffer());
+  const media = Object.values(source.files).filter((entry) => !entry.dir && /^word\/media\//i.test(entry.name));
+  if (!media.length) return null;
+  const output = new JSZip();
+  for (let index = 0; index < media.length; index += 1) {
+    const entry = media[index];
+    const extension = entry.name.split('.').pop()?.toLowerCase() || 'png';
+    output.file(`page-${String(index + 1).padStart(3, '0')}.${extension}`, await entry.async('uint8array'));
+  }
+  output.file('README.txt', 'This DOCX contained embedded images but no readable text. The original embedded images were exported locally without OCR or layout reconstruction.\n');
+  return output.generateAsync({ type: 'blob' });
+}
+
+/** Render Word text to page images, with a local embedded-image fallback. */
+export async function wordToImages(file: Blob, options: PdfFontOptions = {}) {
+  try {
+    const pdf = await wordToPdf(file, options);
+    const { pdfToImages } = await import('@/lib/pdf-processor');
+    return await pdfToImages(pdf);
+  } catch (caught) {
+    if (!(caught instanceof Error) || caught.message !== 'No readable text was found in this Word document.') throw caught;
+    const fallback = await embeddedDocxImagesToZip(file);
+    if (!fallback) throw caught;
+    return fallback;
+  }
 }
 
 type PreparedImage = { data: Uint8Array; width: number; height: number };

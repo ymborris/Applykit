@@ -33,6 +33,8 @@ export type PdfProcessingOptions = {
   renderScale?: number;
   /** Optional raster output format for compression/visual workflows. */
   imageType?: 'png' | 'jpeg';
+  /** Limit rendered pages for lightweight previews; processing defaults to all pages. */
+  pageLimit?: number;
   jpegQuality?: number;
 };
 
@@ -176,11 +178,14 @@ export async function renderPdfPages(file: Blob, options: PdfProcessingOptions =
   const pages: RenderedPdfPage[] = [];
   const scale = options.renderScale ?? 2;
   if (!Number.isFinite(scale) || scale < 0.25 || scale > 4) throw new Error('Render scale must be between 0.25 and 4.');
+  const pageLimit = options.pageLimit ?? pdf.numPages;
+  if (!Number.isInteger(pageLimit) || pageLimit < 1) throw new Error('Page limit must be a positive whole number.');
+  const pagesToRender = Math.min(pageLimit, pdf.numPages);
   const imageType = options.imageType ?? 'png';
   const quality = options.jpegQuality ?? 0.82;
   if (!Number.isFinite(quality) || quality < 0.1 || quality > 1) throw new Error('JPEG quality must be between 0.1 and 1.');
   try {
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    for (let pageNumber = 1; pageNumber <= pagesToRender; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       try {
         const viewport = page.getViewport({ scale });

@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { ConversionNav } from '@/components/conversion-nav';
+import { PdfPreview } from '@/components/pdf-preview';
+import { ZipImagePreview } from '@/components/zip-image-preview';
 import { Icon } from '@/components/icons';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import { fileNameWithoutExtension } from '@/lib/format';
@@ -25,7 +27,7 @@ const copy: Record<DocumentConversionMode, {
     accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     multiple: false,
     extension: 'pdf',
-    note: 'This uses a simplified local text rendering. Complex Word layout, tables, embedded images, and some non-Latin characters may not be preserved; review the PDF before sharing.',
+    note: 'This uses a simplified local text rendering with embedded Unicode fonts. Complex Word layout, tables, and embedded images may not be preserved; review the PDF before sharing.',
   },
   'image-word': {
     title: 'Create a Word document from images',
@@ -43,7 +45,7 @@ const copy: Record<DocumentConversionMode, {
     accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     multiple: false,
     extension: 'zip',
-    note: 'This renders the extracted text, not the original Word layout. Complex formatting, embedded images, and some non-Latin characters may be omitted; review every page.',
+    note: 'Text-based DOCX files are rendered as page images. If a DOCX has images but no readable text, their embedded images are exported instead. Review every page; original Word layout is not preserved.',
   },
 };
 
@@ -51,6 +53,8 @@ export function DocumentConversionTool({ mode }: { mode: DocumentConversionMode 
   const [files, setFiles] = useState<File[]>([]);
   const [result, setResult] = useState<Blob | null>(null);
   const [previewText, setPreviewText] = useState('');
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
+  const [previewZip, setPreviewZip] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const options = copy[mode];
@@ -59,19 +63,29 @@ export function DocumentConversionTool({ mode }: { mode: DocumentConversionMode 
   function chooseFiles(selected: FileList | null) {
     const next = selected ? Array.from(selected) : [];
     setFiles(options.multiple ? next.slice(0, 20) : next.slice(0, 1));
-    setResult(null); setPreviewText(''); setError('');
+    setResult(null); setPreviewText(''); setPreviewBlob(null); setPreviewZip(null); setError('');
   }
 
   async function process() {
     if (!files.length) return;
-    setBusy(true); setError(''); setResult(null); setPreviewText('');
+    setBusy(true); setError(''); setResult(null); setPreviewText(''); setPreviewBlob(null); setPreviewZip(null);
     try {
       if (mode === 'word-pdf') {
         const sourceText = await extractDocxText(files[0]);
         setPreviewText(sourceText);
-        setResult(await textToPdf(sourceText));
-      } else if (mode === 'image-word') setResult(await imagesToWord(files));
-      else setResult(await wordToImages(files[0]));
+        const pdf = await textToPdf(sourceText);
+        setPreviewBlob(pdf);
+        setResult(pdf);
+      } else if (mode === 'image-word') {
+        const docx = await imagesToWord(files);
+        setPreviewZip(docx);
+        setResult(docx);
+      } else {
+        const images = await wordToImages(files[0]);
+        setPreviewText('The DOCX was converted locally. Review the downloaded page images; image-only DOCX files use their embedded images when no text is available.');
+        setPreviewZip(images);
+        setResult(images);
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The document could not be converted.');
     } finally {
@@ -111,6 +125,8 @@ export function DocumentConversionTool({ mode }: { mode: DocumentConversionMode 
           {result ? <>
             <div className="notice notice-success"><strong>Your conversion is ready</strong><div className="output-meta"><span>{formatBytes(result.size)}</span><span>{result.type || options.extension}</span></div><p className="small">Review the output before downloading or sharing it.</p></div>
             <h3>Preview</h3>
+            {previewBlob ? <PdfPreview blob={previewBlob} label="Converted PDF" /> : null}
+            {previewZip ? <ZipImagePreview blob={previewZip} label={mode === 'image-word' ? 'Embedded DOCX image' : 'Converted page image'} /> : null}
             {previewText ? <div className="document-preview conversion-preview">{previewText}</div> : <p className="small muted">{mode === 'image-word' ? `${files.length} image${files.length === 1 ? '' : 's'} will be embedded in the DOCX. No text is inferred.` : 'The output is packaged as a ZIP. Extract it and review every page image before sharing.'}</p>}
           </> : <div className="preview-wrap"><div className="preview-placeholder">Your converted file summary and preview will appear here.</div></div>}
           <div className="divider" />

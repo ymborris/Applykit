@@ -128,7 +128,7 @@ export async function analyzeVisualFile(file: Blob, options: VisualAnalysisOptio
   }
 }
 
-async function cropRegion(page: VisualPageAnalysis, region: VisualRegion): Promise<Blob> {
+export async function cropVisualRegion(page: VisualPageAnalysis, region: VisualRegion): Promise<Blob> {
   const source = await loadImageFile(page.blob);
   try {
     const bounds = { x0: 0, y0: 0, x1: page.width, y1: page.height };
@@ -166,7 +166,7 @@ export async function createVisualMigrationPack(
   for (const region of selected) {
     const page = pages.find((candidate) => candidate.pageNumber === region.pageNumber);
     if (!page) throw new Error(`Page ${region.pageNumber} is not available for export.`);
-    const blob = await cropRegion(page, region);
+    const blob = await cropVisualRegion(page, region);
     const file = `page-${String(region.pageNumber).padStart(3, '0')}/${region.id}.png`;
     zip.file(file, blob);
     manifest.push({
