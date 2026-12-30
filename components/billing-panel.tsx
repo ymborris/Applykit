@@ -75,6 +75,7 @@ function productName(product: Product) {
     if (product.pass_type === 'seller-pro') return 'Seller Pro';
     if (product.pass_type === 'pdf-image-plus') return 'PDF/Image Plus';
     if (product.pass_type === 'student-pass') return 'Student Pass';
+    if (product.pass_type === 'general-pass') return 'General / All Access';
     return 'Job-Search Pass';
   }
   return product.sku;
@@ -88,9 +89,10 @@ function productPrice(product: Product) {
 
 function productScope(product: Product) {
   if (product.pass_type === 'seller-pro') return 'Niche reports, Seller listing/mockup packs, and expanded Brand Kit · future live product';
-  if (product.pass_type === 'job-search-pass') return 'Passport downloads, individual AI background downloads, OCR DOCX, separate CV/cover-letter downloads, and the two-document ZIP · fixed 30-day pass · no auto-renew';
+  if (product.pass_type === 'job-search-pass') return 'Passport, CV/cover/bundle, OCR DOCX, Edit PDF, advanced grammar, individual AI background, and Translate within caps · fixed 30-day pass · no auto-renew';
   if (product.pass_type === 'pdf-image-plus') return 'Pricing anchor only · no confirmed export scope';
-  if (product.pass_type === 'student-pass') return 'Inactive 90-day anchor · future caps only · no checkout or grants';
+  if (product.pass_type === 'student-pass') return '90-day Student Pass · fixed term · no auto-renew · approval required before checkout';
+  if (product.pass_type === 'general-pass') return '90-day General / All Access Pass · fixed term · no auto-renew · approval required before checkout';
   return 'Credits work on any paid output and never expire';
 }
 
@@ -299,7 +301,7 @@ export function BillingPanel() {
     <div className="billing-panel">
       <div className="notice notice-warning" style={{ marginBottom: 18 }}>
         <strong>{paymentMode === 'live' ? 'Live PayPal checkout' : mockSandbox ? 'Sandbox payments — no real charges' : paymentMode === 'sandbox' ? 'PayPal sandbox checkout' : 'PayPal checkout'}</strong>
-        <p className="small">ApplyKit uses server-side prices and never collects card data. Mock checkout makes no network request; PayPal REST checkout uses PayPal’s approval and capture flow. PayPal orders are one-time purchases, and Job Search Pass does not auto-renew.</p>
+        <p className="small">ApplyKit uses server-side prices and never collects card data. Mock checkout makes no network request; PayPal REST checkout uses PayPal’s approval and capture flow. PayPal orders are one-time purchases, and every pass is fixed-term with no auto-renew.</p>
       </div>
       {error ? <div className="notice notice-error" role="alert" style={{ marginBottom: 16 }}>{error}</div> : null}
       {notice ? <div className="notice notice-success" role="status" style={{ marginBottom: 16 }}>{notice}</div> : null}
@@ -319,7 +321,7 @@ export function BillingPanel() {
           <h3>{productName(product)}</h3>
           <p className="small">{product.product_type === 'entitlement' ? `${product.interval_days ?? '—'}-day pass` : `${product.credit_quantity} credits`} · {productPrice(product)}</p>
           <p className="small muted">{productScope(product)}</p>
-          <button className="button button-primary button-small" type="button" onClick={() => checkout(product)} disabled={Boolean(busy)}>{busy === `checkout:${product.sku}` ? 'Creating…' : mockSandbox ? product.product_type === 'entitlement' ? 'Start sandbox subscription' : 'Sandbox checkout' : payPalRest && paymentMode === 'sandbox' ? 'PayPal sandbox checkout' : product.product_type === 'entitlement' ? 'Start with PayPal' : 'Buy with PayPal'}</button>
+          <button className="button button-primary button-small" type="button" onClick={() => checkout(product)} disabled={Boolean(busy)}>{busy === `checkout:${product.sku}` ? 'Creating…' : mockSandbox ? product.product_type === 'entitlement' ? 'Start sandbox pass' : 'Sandbox checkout' : payPalRest && paymentMode === 'sandbox' ? 'PayPal sandbox checkout' : product.product_type === 'entitlement' ? 'Start with PayPal' : 'Buy with PayPal'}</button>
         </article>)}</div> : null}
         {!loading && !products.length && !paymentError ? <p className="small muted">No products are configured for this payment mode and catalog.</p> : null}
       </section>
@@ -332,7 +334,7 @@ export function BillingPanel() {
 
       <section className="card">
         <h2>Subscriptions</h2>
-        <p className="small muted">Mock subscriptions represent test access only and do not renew or charge automatically. PayPal Orders API checkouts are one-time purchases; Job Search Pass is a fixed 30-day entitlement with no auto-renew.</p>
+        <p className="small muted">Mock subscription rows represent fixed-term test access only and do not renew or charge automatically. PayPal Orders API checkouts are one-time purchases; Job, Student, and General passes are fixed-term entitlements with no auto-renew.</p>
         {subscriptions.length ? <div className="table-wrap"><table><thead><tr><th>Pass</th><th>Status</th><th>Current period</th><th>Actions</th></tr></thead><tbody>{subscriptions.map((subscription) => <tr key={subscription.id}><td>{subscription.pass_type ?? 'ApplyKit pass'}<br /><span className="small muted mono">{subscription.provider_subscription_id}</span></td><td>{subscription.status}{subscription.cancel_at_period_end ? ' · cancel at period end' : ''}</td><td>{formatDate(subscription.current_period_start)}<br />to {formatDate(subscription.current_period_end)}</td><td>{mockSandbox && subscription.provider === currentProviderRecord && (subscription.status === 'active' || subscription.status === 'trialing') ? <button className="button button-danger button-small" type="button" onClick={() => apiAction('/api/subscriptions/cancel', { subscriptionId: subscription.id }, `subscription:${subscription.id}`, 'Test subscription cancelled and its entitlement closed.')} disabled={Boolean(busy)}>Cancel test subscription</button> : <span className="small muted">Provider-managed</span>}</td></tr>)}</tbody></table></div> : <p className="small muted">No subscriptions yet.</p>}
       </section>
 

@@ -9,26 +9,28 @@ const checkoutRoute = readFileSync('app/api/payments/checkout/route.ts', 'utf8')
 const providerSource = readFileSync('lib/server/payment-providers.ts', 'utf8');
 
 describe('PayPal sandbox-first catalog', () => {
-  it('contains exactly the four requested USD products and keeps the other anchors inactive', () => {
+  it('contains exactly six USD products and keeps only subscription anchors inactive', () => {
     for (const row of [
-      "('credits_single', 1, 2.99, 'USD', true",
-      "('credits_starter', 5, 4.99, 'USD', true",
-      "('credits_creator', 20, 14.99, 'USD', true",
-      "'job-search-pass', 30, 'Job Search Pass — 30 days', 40, 'approved', now(), null)",
+      "('credits_single', 1, 2.99, 'USD', false",
+      "('credits_starter', 5, 4.99, 'USD', false",
+      "('credits_creator', 20, 14.99, 'USD', false",
+      "('job_search_pass_30d', 0, 7.99, 'USD', false",
+      "('student_pass_90d', 0, 14.99, 'USD', false",
+      "('all_access_pass_90d', 0, 24.99, 'USD', false",
     ]) expect(migration).toContain(row);
-    expect(migration).toContain("('job_search_pass_30d', 0, 7.99, 'USD', true");
     for (const sku of ['pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly']) {
       expect(migration).toContain(`('${sku}', 0,`);
-      expect(migration).toContain(`'${sku}'`);
     }
     expect(migration).toContain("sku not in (");
-    expect(migration).toContain("'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'");
+    for (const sku of ['credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d', 'student_pass_90d', 'all_access_pass_90d']) {
+      expect(migration).toContain(`'${sku}'`);
+    }
   });
 
   it('allows sandbox approval without inventing a user but keeps live approval mandatory', () => {
     expect(productsRoute).toContain(".in('sku', [...PAYPAL_ORDER_PRODUCT_CODES])");
     expect(checkoutRoute).toContain('isPayPalOrderProduct(sku)');
-    expect(migration).toContain('product is not in the PayPal sandbox-first catalog');
+    expect(migration).toContain('product is not in the six-product PayPal catalog');
     expect(productsRoute).toContain("if (runtime.mode === 'live')");
     expect(productsRoute).toContain(".not('approved_by', 'is', null)");
     expect(checkoutRoute).toContain("(runtime.mode === 'live' && !product.approved_by)");
@@ -45,16 +47,25 @@ describe('PayPal sandbox-first catalog', () => {
     expect(migration).toContain('set cancel_at_period_end = true');
   });
 
-  it('keeps Job Search Pass scope limited to the requested tools', () => {
-    expect(PAID_OUTPUTS
-      .filter((output) => output.allowedPasses.includes('job-search-pass'))
-      .map((output) => output.tool)).toEqual([
+  it('keeps Job, Student, and General pass scopes aligned with the matrix', () => {
+    const toolsFor = (pass: 'job-search-pass' | 'student-pass' | 'general-pass') => PAID_OUTPUTS
+      .filter((output) => output.allowedPasses.includes(pass))
+      .map((output) => output.tool)
+      .sort();
+    expect(toolsFor('job-search-pass')).toEqual([
       'passport-full', 'ai-background-full', 'pdf-ocr-docx',
       'cv-export', 'cover-letter-export', 'application-bundle-export',
-      // v3 additions: Edit PDF/Find & Replace and the unified Translate block.
-      // The legacy page-based Translate PDF remains outside Job Search Pass.
-      'edit_pdf', 'translate_block',
-    ]);
+      'pdf-edit', 'edit_pdf', 'translate_block', 'advanced-grammar',
+    ].sort());
+    expect(toolsFor('student-pass')).toEqual([
+      'pdf-ocr-docx', 'flashcard-pdf', 'pdf-edit', 'edit_pdf', 'translate_block',
+      'plagiarism-report', 'ai-essay', 'advanced-grammar', 'ai-summary',
+      'ai-flashcards', 'ai-practice-test', 'paraphraser',
+    ].sort());
+    expect(toolsFor('general-pass')).toEqual(PAID_OUTPUTS
+      .filter((output) => output.tool !== 'translate-pdf')
+      .map((output) => output.tool)
+      .sort());
     expect(migration).toContain("where tool = 'ai-background-batch'");
     expect(migration).toContain("set allowed_pass_types = '{}'::text[]");
     expect(documentMigration).toContain("where tool = 'application-bundle-export'");

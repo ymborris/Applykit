@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activePricingProducts,
   approvedPricingProducts,
+  sellablePricingProducts,
   calculateUnitEconomics,
   extendedJobSearchPassExpiry,
   getPricingProduct,
@@ -18,32 +19,36 @@ import {
 } from '@/src/lib/pricing';
 
 describe('ApplyKit pricing v2', () => {
-  it('activates exactly the four requested PayPal sandbox products', () => {
+  it('defines exactly six sellable one-time PayPal products', () => {
     expect(PAYPAL_ORDER_PRODUCT_CODES).toEqual([
       'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+      'student_pass_90d', 'all_access_pass_90d',
     ]);
-    expect(activePricingProducts().map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
-    expect(PRICING_PRODUCTS.filter((product) => product.active).map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    expect(sellablePricingProducts().map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    expect(activePricingProducts()).toEqual([]);
+    expect(PRICING_PRODUCTS.filter((product) => product.active)).toEqual([]);
     expect(proposedPricingProducts().map((product) => product.code)).toEqual([
-      'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly', 'student_pass_90d',
-      // v3 adds the General / All Access anchor only; its price is unapproved.
-      'all_access_pass_90d',
+      'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly',
     ]);
     expect(usdFromCents(299)).toBe('2.99');
+    expect(usdFromCents(2499)).toBe('24.99');
   });
 
   it('keeps PDF/Image Plus and Seller Pro as inactive anchors and snapshots order terms', () => {
-    expect(approvedPricingProducts().map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    expect(approvedPricingProducts()).toEqual([]);
     for (const product of PRICING_PRODUCTS.filter((item) => !isPayPalOrderProduct(item.code))) {
       expect(product.active).toBe(false);
       expect(product.catalogStatus).toBe('price_anchor');
       expect(isPayPalOrderProduct(product.code)).toBe(false);
     }
     expect(getPricingProduct('job_search_pass_30d')).toMatchObject({
-      price_cents: 799, credits: 0, duration_days: 30, active: true, catalogStatus: 'approved',
+      price_cents: 799, credits: 0, duration_days: 30, active: false, catalogStatus: 'draft',
     });
     expect(getPricingProduct('student_pass_90d')).toMatchObject({
-      price_cents: 1499, credits: 0, duration_days: 90, active: false, catalogStatus: 'price_anchor', pass_type: 'student-pass',
+      price_cents: 1499, credits: 0, duration_days: 90, active: false, catalogStatus: 'draft', pass_type: 'student-pass',
+    });
+    expect(getPricingProduct('all_access_pass_90d')).toMatchObject({
+      price_cents: 2499, credits: 0, duration_days: 90, active: false, catalogStatus: 'draft', pass_type: 'general-pass',
     });
     expect(orderProductSnapshot(getPricingProduct('credits_starter')!)).toMatchObject({
       sku: 'credits_starter',

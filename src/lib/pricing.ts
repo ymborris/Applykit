@@ -1,9 +1,8 @@
 /**
  * ApplyKit pricing source of truth for server-side validation and migration
- * tooling. The four PayPal order rows below are approved for sandbox checkout
- * only. Live checkout still requires a database approved_by identity and an
- * explicit live-provider opt-in; importing this module never enables live
- * payments by itself.
+ * tooling. These are the terms for six one-time products. The database remains
+ * authoritative for actual activation and owner approval: importing this module
+ * never enables checkout or live payments by itself.
  */
 export type CatalogStatus = 'draft' | 'price_anchor' | 'approved' | 'sandbox' | 'retired';
 
@@ -28,6 +27,8 @@ export const PAYPAL_ORDER_PRODUCT_CODES = [
   'credits_starter',
   'credits_creator',
   'job_search_pass_30d',
+  'student_pass_90d',
+  'all_access_pass_90d',
 ] as const;
 
 export type PayPalOrderProductCode = typeof PAYPAL_ORDER_PRODUCT_CODES[number];
@@ -37,22 +38,21 @@ export function isPayPalOrderProduct(code: string): code is PayPalOrderProductCo
 }
 
 export const PRICING_PRODUCTS: readonly PricingProduct[] = [
-  // Approved for PayPal sandbox one-time orders; live mode remains separately gated.
-  { code: 'credits_single', name: 'Single credit', price_cents: 299, credits: 1, duration_days: null, active: true, sort_order: 10, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'approved', providerPriceId: null },
-  { code: 'credits_starter', name: 'Starter credit pack', price_cents: 499, credits: 5, duration_days: null, active: true, sort_order: 20, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'approved', providerPriceId: null },
-  { code: 'credits_creator', name: 'Creator credit pack', price_cents: 1499, credits: 20, duration_days: null, active: true, sort_order: 30, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'approved', providerPriceId: null },
-  { code: 'job_search_pass_30d', name: 'Job Search Pass — 30 days', price_cents: 799, credits: 0, duration_days: 30, active: true, sort_order: 40, currency: 'USD', product_type: 'entitlement', pass_type: 'job-search-pass', is_sandbox: false, catalogStatus: 'approved', providerPriceId: null },
-  // Inactive anchors only. They must not be exposed for checkout yet.
+  // Server-side terms for the six sellable products. These static rows describe
+  // the proposed catalog, not runtime approval: the database starts each row
+  // inactive/draft and the confirmed owner activates it in /admin.
+  { code: 'credits_single', name: 'Single credit', price_cents: 299, credits: 1, duration_days: null, active: false, sort_order: 10, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  { code: 'credits_starter', name: 'Starter credit pack', price_cents: 499, credits: 5, duration_days: null, active: false, sort_order: 20, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  { code: 'credits_creator', name: 'Creator credit pack', price_cents: 1499, credits: 20, duration_days: null, active: false, sort_order: 30, currency: 'USD', product_type: 'credits', pass_type: null, is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  { code: 'job_search_pass_30d', name: 'Job Search Pass — 30 days', price_cents: 799, credits: 0, duration_days: 30, active: false, sort_order: 40, currency: 'USD', product_type: 'entitlement', pass_type: 'job-search-pass', is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  { code: 'student_pass_90d', name: 'Student Pass — 90 days', price_cents: 1499, credits: 0, duration_days: 90, active: false, sort_order: 94, currency: 'USD', product_type: 'entitlement', pass_type: 'student-pass', is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  { code: 'all_access_pass_90d', name: 'General / All Access — 90 days', price_cents: 2499, credits: 0, duration_days: 90, active: false, sort_order: 95, currency: 'USD', product_type: 'entitlement', pass_type: 'general-pass', is_sandbox: false, catalogStatus: 'draft', providerPriceId: null },
+  // Only these future subscription rows are inactive anchors. They grant
+  // nothing and must never be exposed for checkout.
   { code: 'pdf_image_plus_monthly', name: 'PDF/Image Plus — monthly anchor', price_cents: 499, credits: 0, duration_days: 30, active: false, sort_order: 90, currency: 'USD', product_type: 'entitlement', pass_type: 'pdf-image-plus', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
   { code: 'pdf_image_plus_yearly', name: 'PDF/Image Plus — yearly anchor', price_cents: 3900, credits: 0, duration_days: 365, active: false, sort_order: 91, currency: 'USD', product_type: 'entitlement', pass_type: 'pdf-image-plus', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
   { code: 'seller_pro_monthly', name: 'Seller Pro — monthly anchor', price_cents: 1299, credits: 0, duration_days: 30, active: false, sort_order: 92, currency: 'USD', product_type: 'entitlement', pass_type: 'seller-pro', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
   { code: 'seller_pro_yearly', name: 'Seller Pro — yearly anchor', price_cents: 9900, credits: 0, duration_days: 365, active: false, sort_order: 93, currency: 'USD', product_type: 'entitlement', pass_type: 'seller-pro', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
-  // Future Student Pass anchor only. It has no checkout, entitlement, or pass
-  // coverage until a separate approved activation and measured-cost launch.
-  { code: 'student_pass_90d', name: 'Student Pass — 90 days anchor', price_cents: 1499, credits: 0, duration_days: 90, active: false, sort_order: 94, currency: 'USD', product_type: 'entitlement', pass_type: 'student-pass', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
-  // The v3 brief names this anchor but does not supply a price. Keep it at
-  // zero and inactive rather than inventing a live price or checkout product.
-  { code: 'all_access_pass_90d', name: 'General / All Access — 90 days anchor (price not approved)', price_cents: 0, credits: 0, duration_days: 90, active: false, sort_order: 95, currency: 'USD', product_type: 'entitlement', pass_type: 'general-pass', is_sandbox: false, catalogStatus: 'price_anchor', providerPriceId: null },
 ] as const;
 
 export function getPricingProduct(code: string): PricingProduct | undefined {
@@ -64,12 +64,17 @@ export function proposedPricingProducts(): PricingProduct[] {
   return PRICING_PRODUCTS.filter((product) => product.catalogStatus === 'price_anchor');
 }
 
-/** Rows approved for the current PayPal sandbox catalog. Live mode has an additional DB approval gate. */
+/** The six proposed one-time terms, independently of database activation. */
+export function sellablePricingProducts(): PricingProduct[] {
+  return PRICING_PRODUCTS.filter((product) => isPayPalOrderProduct(product.code));
+}
+
+/** Statically active/approved rows only. Runtime checkout must use the DB gate. */
 export function activePricingProducts(): PricingProduct[] {
   return PRICING_PRODUCTS.filter((product) => product.active && product.catalogStatus === 'approved');
 }
 
-/** The current sandbox-first catalog; live checkout still requires approved_by in the database. */
+/** Backwards-compatible name for the static approved subset, not a live grant. */
 export function approvedPricingProducts(): PricingProduct[] {
   return activePricingProducts();
 }

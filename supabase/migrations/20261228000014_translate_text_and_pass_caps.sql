@@ -1,13 +1,12 @@
 -- ApplyKit Translate & Text v3 / pass-cap policy.
--- LOCAL VALIDATION ONLY: this additive file is deliberately not part of the
--- authorized remote 000008–000011 batch. Do not apply it remotely until the
--- founder authorizes it and a full data backup is available.
--- It depends on the local 000012/000013 owner/provider controls for rehearsal.
+-- Apply to ApplyKit only after 000012/000013 and a plan-appropriate data backup.
+-- Provider outputs remain fail-closed until measured cost/layout approval.
 
 alter table public.downloads add column if not exists character_count integer;
 alter table public.downloads add column if not exists cap_fallback boolean not null default false;
 alter table public.downloads add column if not exists cap_period_start timestamptz;
 alter table public.downloads add column if not exists cap_blocks integer;
+alter table public.downloads add column if not exists cap_key text;
 alter table public.downloads add column if not exists input_kind text not null default 'pages';
 alter table public.download_tool_scopes add column if not exists input_kind text not null default 'pages';
 alter table public.credit_ledger add column if not exists reason text;
@@ -68,8 +67,9 @@ revoke all on public.pass_cap_config from public, anon, authenticated;
 grant select on public.pass_cap_config to authenticated;
 grant all on public.pass_cap_config to service_role;
 
--- One counter per pass grant period. The period starts at the entitlement's
--- starts_at day; a repurchase creates a new grant and therefore a new period.
+-- One counter per exact pass grant period. The period starts at the
+-- entitlement's starts_at timestamp; a repurchase creates a new grant and
+-- therefore a new counter, even when two grants start on the same calendar day.
 create table if not exists public.pass_cap_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
   pass_type text not null,
@@ -259,7 +259,7 @@ begin
     select * into v_cap from public.pass_cap_config
     where pass_type = v_pass_type and tool = 'translate_block';
     if not found then continue; end if;
-    v_period := date_trunc('day', v_entitlement.starts_at);
+    v_period := v_entitlement.starts_at;
     perform pg_advisory_xact_lock(
       hashtext('applykit:translate-pass-cap'),
       hashtext(p_user_id::text || ':' || v_pass_type || ':' || v_period::text)
@@ -417,11 +417,12 @@ begin
 
   insert into public.downloads (
     id, user_id, tool, preview_or_full, status, authorization_type, idempotency_key,
-    unit_count, page_count, character_count, input_kind, credit_cost, pass_type, cap_fallback,
+    unit_count, page_count, character_count, input_kind, credit_cost, pass_type, cap_fallback, cap_key,
     cap_period_start, cap_blocks
   ) values (
     v_download_id, p_user_id, 'translate_block', 'full', 'reserved', v_authorization,
     p_idempotency_key, 1, null, p_character_count, 'characters', v_credit_cost, v_pass_type, v_cap_fallback,
+    case when v_authorization = 'entitlement' then nullif(v_selection->>'capKey', '') else null end,
     case when v_authorization = 'entitlement' then (v_selection->>'periodStart')::timestamptz else null end,
     case when v_authorization = 'entitlement' then v_blocks else null end
   );
@@ -529,6 +530,7 @@ declare
   v_entry public.credit_ledger%rowtype;
   v_balance integer;
   v_used integer;
+  v_cap_key text;
 begin
   select * into v_download from public.downloads where id = p_download_id for update;
   if not found or v_download.user_id is distinct from p_user_id then raise exception 'download not found'; end if;
@@ -546,17 +548,21 @@ begin
     where download_id = p_download_id and user_id = p_user_id;
   end if;
 
-  if v_download.tool = 'translate_block' and v_download.authorization_type = 'entitlement' then
+  v_cap_key := coalesce(
+    v_download.cap_key,
+    case when v_download.tool = 'translate_block' then 'translate_block' else null end
+  );
+  if v_download.authorization_type = 'entitlement' and v_cap_key is not null then
     select used_blocks into v_used from public.pass_cap_usage
-    where user_id = p_user_id and pass_type = v_download.pass_type and tool = 'translate_block'
+    where user_id = p_user_id and pass_type = v_download.pass_type and tool = v_cap_key
       and period_start = v_download.cap_period_start for update;
-    if not found or v_used < coalesce(v_download.cap_blocks, ceil(v_download.character_count::numeric / 10000)) then
-      raise exception 'Translate pass-cap usage is missing or inconsistent';
+    if not found or v_used < coalesce(v_download.cap_blocks, 1) then
+      raise exception 'pass-cap usage is missing or inconsistent';
     end if;
     update public.pass_cap_usage set
-      used_blocks = v_used - coalesce(v_download.cap_blocks, ceil(v_download.character_count::numeric / 10000)),
+      used_blocks = v_used - coalesce(v_download.cap_blocks, 1),
       updated_at = now()
-    where user_id = p_user_id and pass_type = v_download.pass_type and tool = 'translate_block'
+    where user_id = p_user_id and pass_type = v_download.pass_type and tool = v_cap_key
       and period_start = v_download.cap_period_start;
   end if;
 
@@ -797,3 +803,412 @@ end;
 $$;
 revoke all on function public.save_translate_glossary(uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.save_translate_glossary(uuid, jsonb, jsonb) to service_role;
+
+-- Final shared pass-stacking policy. The earlier Translate-only selector is
+-- replaced below so ordinary exports and Translate use the same order, caps,
+-- and credit fallback. No provider unit is activated by this migration.
+alter table public.downloads add column if not exists cap_key text;
+
+insert into public.pass_cap_config (pass_type, tool, cap_blocks, interval_days) values
+  ('job-search-pass', 'individual_ai_background_images', 50, 30),
+  ('job-search-pass', 'advanced_grammar_documents', 10, 30),
+  ('job-search-pass', 'translate_block', 6, 30),
+  ('student-pass', 'plagiarism_reports', 15, 90),
+  ('student-pass', 'essays', 15, 90),
+  ('student-pass', 'paraphrase_documents', 15, 90),
+  ('student-pass', 'advanced_grammar_documents', 30, 90),
+  ('student-pass', 'summary_flashcard_test_generations', 30, 90),
+  ('student-pass', 'translate_block', 10, 90),
+  ('general-pass', 'plagiarism_reports', 20, 90),
+  ('general-pass', 'essays', 20, 90),
+  ('general-pass', 'translate_block', 20, 90),
+  ('general-pass', 'ai_generations_combined', 50, 90),
+  ('general-pass', 'advanced_grammar_documents', 50, 90),
+  ('general-pass', 'individual_ai_background_images', 100, 90),
+  ('general-pass', 'batch_ai_background_images', 20, 90),
+  ('general-pass', 'niche_searches', 30, 90)
+on conflict (pass_type, tool) do update set
+  cap_blocks = excluded.cap_blocks, interval_days = excluded.interval_days;
+
+-- A cap key is shared by tools that belong to one combined allowance. The
+-- download row retains the actual tool; pass_cap_usage retains the cap key.
+create or replace function public.pass_cap_key_for(p_pass_type text, p_tool text)
+returns text language plpgsql immutable set search_path = public
+as $$
+declare
+  v_pass text := case
+    when p_pass_type in ('general-pass', 'all-access-pass', 'all_access_pass_90d') then 'general-pass'
+    when p_pass_type in ('job-search-pass', 'job_search_pass_30d') then 'job-search-pass'
+    when p_pass_type in ('student-pass', 'student_pass_90d') then 'student-pass'
+    else p_pass_type end;
+begin
+  return case
+    when v_pass = 'job-search-pass' then case p_tool
+      when 'ai-background-full' then 'individual_ai_background_images'
+      when 'advanced-grammar' then 'advanced_grammar_documents'
+      when 'translate_block' then 'translate_block'
+      else null end
+    when v_pass = 'student-pass' then case p_tool
+      when 'plagiarism-report' then 'plagiarism_reports'
+      when 'ai-essay' then 'essays'
+      when 'paraphraser' then 'paraphrase_documents'
+      when 'advanced-grammar' then 'advanced_grammar_documents'
+      when 'ai-summary' then 'summary_flashcard_test_generations'
+      when 'ai-flashcards' then 'summary_flashcard_test_generations'
+      when 'ai-practice-test' then 'summary_flashcard_test_generations'
+      when 'flashcard-pdf' then 'summary_flashcard_test_generations'
+      when 'translate_block' then 'translate_block'
+      else null end
+    when v_pass = 'general-pass' then case p_tool
+      when 'plagiarism-report' then 'plagiarism_reports'
+      when 'ai-essay' then 'essays'
+      when 'translate_block' then 'translate_block'
+      when 'advanced-grammar' then 'advanced_grammar_documents'
+      when 'ai-background-full' then 'individual_ai_background_images'
+      when 'ai-background-batch' then 'batch_ai_background_images'
+      when 'niche-report' then 'niche_searches'
+      when 'ai-summary' then 'ai_generations_combined'
+      when 'ai-flashcards' then 'ai_generations_combined'
+      when 'ai-practice-test' then 'ai_generations_combined'
+      when 'paraphraser' then 'ai_generations_combined'
+      else null end
+    else null end;
+end;
+$$;
+
+-- Select an active product pass in General -> Job/Student -> credits order.
+-- The JSON shape is shared by ordinary downloads and the Translate selector.
+create or replace function public.select_download_pass(
+  p_user_id uuid,
+  p_tool text,
+  p_blocks integer
+) returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+declare
+  v_entitlement public.entitlements%rowtype;
+  v_cap public.pass_cap_config%rowtype;
+  v_usage public.pass_cap_usage%rowtype;
+  v_pass_type text;
+  v_cap_key text;
+  v_period timestamptz;
+  v_used integer;
+  v_exhausted boolean := false;
+begin
+  if p_user_id is null or p_tool is null or p_blocks is null or p_blocks < 1 then
+    raise exception 'valid pass selection input is required';
+  end if;
+  for v_entitlement in
+    select * from public.entitlements
+    where user_id = p_user_id and status = 'active'
+      and starts_at <= now() and (ends_at is null or ends_at > now())
+    order by case
+      when product_pass_type in ('general-pass', 'all-access-pass', 'all_access_pass_90d') then 0
+      when product_pass_type in ('job-search-pass', 'job_search_pass_30d') then 1
+      when product_pass_type in ('student-pass', 'student_pass_90d') then 2
+      else 3
+    end, ends_at desc nulls last, starts_at desc
+    for update
+  loop
+    v_pass_type := case
+      when v_entitlement.product_pass_type in ('general-pass', 'all-access-pass', 'all_access_pass_90d') then 'general-pass'
+      when v_entitlement.product_pass_type in ('job-search-pass', 'job_search_pass_30d') then 'job-search-pass'
+      when v_entitlement.product_pass_type in ('student-pass', 'student_pass_90d') then 'student-pass'
+      else v_entitlement.product_pass_type end;
+    if not exists (
+      select 1 from public.download_tool_scopes
+      where tool = p_tool
+        and (v_entitlement.product_pass_type = any(coalesce(allowed_pass_types, '{}'::text[]))
+          or v_pass_type = any(coalesce(allowed_pass_types, '{}'::text[])))
+    ) then
+      continue;
+    end if;
+    v_cap_key := public.pass_cap_key_for(v_pass_type, p_tool);
+    if v_cap_key is null then
+      return jsonb_build_object(
+        'selected', true, 'entitlementId', v_entitlement.id, 'passType', v_pass_type,
+        'capKey', null, 'periodStart', null, 'usedBlocks', 0,
+        'remainingBlocks', null, 'capExhausted', v_exhausted
+      );
+    end if;
+    select * into v_cap from public.pass_cap_config
+    where pass_type = v_pass_type and tool = v_cap_key;
+    if not found then
+      raise exception 'pass cap configuration is missing for % / %', v_pass_type, v_cap_key;
+    end if;
+    v_period := v_entitlement.starts_at;
+    perform pg_advisory_xact_lock(
+      hashtext('applykit:pass-cap'),
+      hashtext(p_user_id::text || ':' || v_pass_type || ':' || v_cap_key || ':' || v_period::text)
+    );
+    select * into v_usage from public.pass_cap_usage
+    where user_id = p_user_id and pass_type = v_pass_type and tool = v_cap_key
+      and period_start = v_period
+    for update;
+    v_used := coalesce(v_usage.used_blocks, 0);
+    if v_used + p_blocks <= v_cap.cap_blocks then
+      return jsonb_build_object(
+        'selected', true, 'entitlementId', v_entitlement.id, 'passType', v_pass_type,
+        'capKey', v_cap_key, 'capBlocks', v_cap.cap_blocks, 'usedBlocks', v_used,
+        'remainingBlocks', v_cap.cap_blocks - v_used - p_blocks,
+        'periodStart', v_period, 'capExhausted', v_exhausted
+      );
+    end if;
+    v_exhausted := true;
+  end loop;
+  return jsonb_build_object('selected', false, 'capExhausted', v_exhausted);
+end;
+$$;
+revoke all on function public.select_download_pass(uuid, text, integer) from public, anon, authenticated;
+grant execute on function public.select_download_pass(uuid, text, integer) to service_role;
+
+-- Keep the existing Translate RPC signature while sharing the final policy.
+create or replace function public.select_translate_pass(
+  p_user_id uuid,
+  p_blocks integer
+) returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+begin
+  return public.select_download_pass(p_user_id, 'translate_block', p_blocks);
+end;
+$$;
+revoke all on function public.select_translate_pass(uuid, integer) from public, anon, authenticated;
+grant execute on function public.select_translate_pass(uuid, integer) to service_role;
+
+-- Replace the ordinary reservation implementation with the same selection and
+-- compensation rules. Translate continues through its character-bound RPC.
+create or replace function public.reserve_download_v3(
+  p_user_id uuid,
+  p_tool text,
+  p_spec_slug text default null,
+  p_idempotency_key text default null,
+  p_unit_count integer default 1,
+  p_page_count integer default null,
+  p_quote boolean default false
+) returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+declare
+  v_scope public.download_tool_scopes%rowtype;
+  v_download public.downloads%rowtype;
+  v_entitlement public.entitlements%rowtype;
+  v_selection jsonb;
+  v_download_id uuid;
+  v_credit_entry_id uuid;
+  v_entitlement_id uuid;
+  v_balance integer;
+  v_balance_after integer;
+  v_credit_cost integer;
+  v_credit_cost_numeric numeric;
+  v_authorization text;
+  v_pass_type text;
+  v_cap_key text;
+  v_period timestamptz;
+  v_cap_request integer;
+  v_cap_fallback boolean := false;
+  v_reason text := 'download';
+  v_sufficient boolean;
+begin
+  if p_user_id is null then raise exception 'user is required'; end if;
+  select * into v_scope from public.download_tool_scopes where tool = p_tool;
+  if not found then raise exception 'unsupported download tool'; end if;
+  if not v_scope.available then raise exception 'this paid output is not available yet'; end if;
+  if p_tool = 'translate_block' then
+    raise exception 'Translate requires the character-bound reservation RPC';
+  end if;
+  if p_tool in ('plagiarism-report', 'ai-essay', 'advanced-grammar', 'ai-summary', 'ai-flashcards', 'ai-practice-test', 'paraphraser', 'translate-pdf') then
+    if not exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'provider_unit_controls') then
+      raise exception 'provider controls are not configured';
+    end if;
+    perform public.assert_provider_unit_active(p_tool);
+  end if;
+  if p_tool = 'application-bundle-export' then
+    raise exception 'application bundle downloads require reserve_application_bundle_v2';
+  end if;
+  if p_unit_count is null or p_unit_count < 1
+    or (v_scope.max_unit_count is not null and p_unit_count > v_scope.max_unit_count) then
+    raise exception 'invalid unit count for this download tool';
+  end if;
+  if v_scope.pricing_mode = 'per_page_block' then
+    if p_unit_count <> 1 or p_page_count is null or p_page_count < 1
+      or p_page_count > coalesce(v_scope.max_page_count, 2147483647)
+      or v_scope.page_block_size is null or v_scope.page_block_size < 1 then
+      raise exception 'invalid page or word block count';
+    end if;
+  elsif p_page_count is not null then
+    raise exception 'page or word count is only valid for block-priced exports';
+  end if;
+
+  if v_scope.requires_spec then
+    if p_spec_slug is null or not exists (
+      select 1 from public.photo_specs
+      where slug = p_spec_slug and verification_status = 'verified'
+        and launch_enabled and coalesce(conflicts, '[]'::jsonb) = '[]'::jsonb
+        and coalesce(requirements->>'referenceOnly', 'false') = 'false'
+        and official_source_url like 'https://%'
+        and coalesce(requirements->'allowedOperations', '[]'::jsonb) ? 'crop'
+        and coalesce(requirements->'allowedOperations', '[]'::jsonb) ? 'resize'
+    ) then
+      raise exception 'passport download requires a verified editable launch-enabled specification; reference-only records cannot be downloaded';
+    end if;
+  elsif p_spec_slug is not null then
+    raise exception 'photo specification is only valid for passport downloads';
+  end if;
+
+  if v_scope.pricing_mode = 'per_unit' then
+    v_credit_cost_numeric := v_scope.credit_cost::numeric * p_unit_count;
+  elsif v_scope.pricing_mode = 'per_page_block' then
+    v_credit_cost_numeric := v_scope.credit_cost::numeric
+      * ceil(p_page_count::numeric / v_scope.page_block_size);
+  else
+    v_credit_cost_numeric := v_scope.credit_cost::numeric;
+  end if;
+  if v_credit_cost_numeric < 1 or v_credit_cost_numeric > 2147483647 then
+    raise exception 'invalid download credit cost';
+  end if;
+  v_credit_cost := v_credit_cost_numeric::integer;
+
+  if not coalesce(p_quote, false) then
+    if p_idempotency_key is null or p_idempotency_key !~ '^[A-Za-z0-9:_-]{8,200}$' then
+      raise exception 'a valid idempotency key is required';
+    end if;
+    perform pg_advisory_xact_lock(hashtext('applykit:download-v2'), hashtext(p_idempotency_key));
+    select * into v_download from public.downloads where idempotency_key = p_idempotency_key;
+    if found then
+      if v_download.user_id is distinct from p_user_id then
+        raise exception 'download idempotency key belongs to another user';
+      end if;
+      if v_download.tool is distinct from p_tool
+        or v_download.spec_slug is distinct from p_spec_slug
+        or v_download.unit_count is distinct from p_unit_count
+        or v_download.page_count is distinct from p_page_count
+        or v_download.input_kind is distinct from v_scope.input_kind then
+        raise exception 'download idempotency key belongs to a different tool, specification, or unit count';
+      end if;
+      select coalesce((select current_balance from public.credit_balances where user_id = p_user_id), 0)
+        into v_balance;
+      return jsonb_build_object(
+        'downloadId', v_download.id, 'status', v_download.status,
+        'authorizationType', v_download.authorization_type,
+        'balance', coalesce(v_balance, 0), 'balanceAfter', coalesce(v_balance, 0),
+        'sufficient', true, 'entitlementId', null,
+        'creditCost', v_download.credit_cost,
+        'chargeCreditCost', case when v_download.authorization_type = 'credit' then v_download.credit_cost else 0 end,
+        'unitCount', v_download.unit_count,
+        'pageCount', case when v_download.input_kind = 'pages' then v_download.page_count else null end,
+        'wordCount', case when v_download.input_kind = 'words' then v_download.page_count else null end,
+        'passType', v_download.pass_type, 'capFallback', coalesce(v_download.cap_fallback, false),
+        'ledgerReason', case when coalesce(v_download.cap_fallback, false) then 'pass_cap_fallback' else 'download' end
+      );
+    end if;
+  end if;
+
+  -- Owner-created access grants retain their existing priority. Product passes
+  -- then use General first, followed by the specific in-scope pass.
+  select * into v_entitlement from public.entitlements
+  where user_id = p_user_id and status = 'active' and starts_at <= now()
+    and product_pass_type in ('email-access-unlimited', 'email-access:' || p_tool)
+    and (ends_at is null or ends_at > now())
+  order by ends_at desc nulls last limit 1 for update;
+  if v_entitlement.id is not null then
+    v_selection := jsonb_build_object(
+      'selected', true, 'entitlementId', v_entitlement.id,
+      'passType', v_entitlement.product_pass_type, 'capKey', null,
+      'periodStart', null, 'usedBlocks', 0, 'capExhausted', false
+    );
+  else
+    v_cap_request := case when p_tool in ('ai-background-full', 'ai-background-batch') then p_unit_count else 1 end;
+    v_selection := public.select_download_pass(p_user_id, p_tool, v_cap_request);
+  end if;
+
+  v_entitlement_id := nullif(v_selection->>'entitlementId', '')::uuid;
+  v_cap_key := nullif(v_selection->>'capKey', '');
+  v_period := nullif(v_selection->>'periodStart', '')::timestamptz;
+  if coalesce(v_selection->>'selected', 'false') = 'true' then
+    v_authorization := 'entitlement';
+    v_pass_type := v_selection->>'passType';
+  else
+    v_authorization := 'credit';
+    v_pass_type := null;
+    v_cap_key := null;
+    v_period := null;
+    v_cap_fallback := coalesce((v_selection->>'capExhausted')::boolean, false);
+    v_reason := case when v_cap_fallback then 'pass_cap_fallback' else 'download' end;
+  end if;
+
+  select coalesce((select current_balance from public.credit_balances where user_id = p_user_id), 0)
+    into v_balance;
+  if coalesce(p_quote, false) then
+    v_sufficient := v_authorization <> 'credit' or v_balance >= v_credit_cost;
+    v_balance_after := case when v_authorization = 'credit' and v_sufficient then v_balance - v_credit_cost
+      when v_authorization = 'credit' then null else v_balance end;
+    return jsonb_build_object(
+      'quote', true, 'tool', p_tool, 'label', v_scope.label,
+      'authorizationType', v_authorization, 'creditCost', v_credit_cost,
+      'chargeCreditCost', case when v_authorization = 'credit' then v_credit_cost else 0 end,
+      'balance', coalesce(v_balance, 0), 'balanceAfter', v_balance_after,
+      'sufficient', v_sufficient, 'entitlementId', v_entitlement_id,
+      'passType', v_pass_type, 'unitCount', p_unit_count,
+      'pageCount', case when v_scope.input_kind = 'pages' then p_page_count else null end,
+      'wordCount', case when v_scope.input_kind = 'words' then p_page_count else null end,
+      'capFallback', v_cap_fallback, 'ledgerReason', v_reason, 'capKey', v_cap_key
+    );
+  end if;
+
+  v_download_id := gen_random_uuid();
+  insert into public.downloads (
+    id, user_id, spec_slug, tool, preview_or_full, status, authorization_type,
+    idempotency_key, unit_count, page_count, credit_cost, pass_type, input_kind,
+    cap_fallback, cap_key, cap_period_start, cap_blocks
+  ) values (
+    v_download_id, p_user_id, p_spec_slug, p_tool, 'full', 'reserved', v_authorization,
+    p_idempotency_key, p_unit_count, p_page_count, v_credit_cost, v_pass_type, v_scope.input_kind,
+    v_cap_fallback, v_cap_key, v_period,
+    case when v_authorization = 'entitlement' and v_cap_key is not null then v_cap_request else null end
+  );
+
+  if v_authorization = 'credit' then
+    if v_cap_fallback then
+      v_balance := public.apply_credit_entry_with_reason(
+        p_user_id, -v_credit_cost, 'download', 'download', v_download_id::text,
+        'download_reserved:' || v_download_id::text, 'pass_cap_fallback'
+      );
+    else
+      v_balance := public.apply_credit_entry(
+        p_user_id, -v_credit_cost, 'download', 'download', v_download_id::text,
+        'download_reserved:' || v_download_id::text
+      );
+    end if;
+    select id into v_credit_entry_id from public.credit_ledger
+    where idempotency_key = 'download_reserved:' || v_download_id::text;
+    update public.downloads set credit_entry_id = v_credit_entry_id where id = v_download_id;
+    v_balance_after := v_balance;
+  elsif v_cap_key is not null then
+    insert into public.pass_cap_usage (user_id, pass_type, tool, period_start, used_blocks, updated_at)
+    values (p_user_id, v_pass_type, v_cap_key, v_period, v_cap_request, now())
+    on conflict (user_id, pass_type, tool, period_start) do update set
+      used_blocks = public.pass_cap_usage.used_blocks + v_cap_request, updated_at = now();
+    select coalesce((select current_balance from public.credit_balances where user_id = p_user_id), 0)
+      into v_balance;
+    v_balance_after := v_balance;
+  else
+    select coalesce((select current_balance from public.credit_balances where user_id = p_user_id), 0)
+      into v_balance;
+    v_balance_after := v_balance;
+  end if;
+  v_sufficient := true;
+
+  return jsonb_build_object(
+    'downloadId', v_download_id, 'status', 'reserved', 'authorizationType', v_authorization,
+    'balance', coalesce(v_balance, 0), 'balanceAfter', coalesce(v_balance_after, 0),
+    'sufficient', v_sufficient, 'entitlementId', v_entitlement_id,
+    'creditCost', v_credit_cost,
+    'chargeCreditCost', case when v_authorization = 'credit' then v_credit_cost else 0 end,
+    'unitCount', p_unit_count,
+    'pageCount', case when v_scope.input_kind = 'pages' then p_page_count else null end,
+    'wordCount', case when v_scope.input_kind = 'words' then p_page_count else null end,
+    'passType', v_pass_type, 'capFallback', v_cap_fallback,
+    'ledgerReason', v_reason, 'capKey', v_cap_key
+  );
+end;
+$$;
+revoke all on function public.reserve_download_v3(uuid, text, text, text, integer, integer, boolean) from public, anon, authenticated;
+grant execute on function public.reserve_download_v3(uuid, text, text, text, integer, integer, boolean) to service_role;

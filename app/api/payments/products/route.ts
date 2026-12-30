@@ -3,6 +3,7 @@ import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import { getPlatformPaymentControls } from '@/lib/server/payment-controls';
 import { PAYPAL_ORDER_PRODUCT_CODES } from '@/src/lib/pricing';
+import { SANDBOX_SKU_BY_CODE } from '@/src/lib/monetization';
 
 export async function GET(request: Request) {
   try {
@@ -24,6 +25,14 @@ export async function GET(request: Request) {
         .gt('price', 0)
         .eq('catalog_status', 'approved')
         .not('approved_at', 'is', null);
+    } else {
+      // Mock sandbox exposes exactly the six zero-price counterparts, never
+      // legacy sandbox rows or positive-price products awaiting approval.
+      productsQuery = productsQuery
+        .in('sku', Object.values(SANDBOX_SKU_BY_CODE))
+        .eq('price', 0);
+    }
+    if (paidCatalog) {
       // Sandbox approval does not invent an auth-user ID. Live checkout remains
       // locked until the signed-in owner records a real approval identity.
       if (runtime.mode === 'live') {

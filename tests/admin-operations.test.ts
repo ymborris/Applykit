@@ -19,16 +19,19 @@ describe('owner operations and email access migration', () => {
     expect(migration).not.toContain('insert into public.admins');
   });
 
-  it('keeps Student Pass and every non-approved anchor out of checkout', () => {
+  it('keeps Student and General sellable-pending-approval and only anchors other products', () => {
     expect(migration).toContain("'student_pass_90d', 0, 14.99, 'USD', false");
+    expect(migration).toContain("'all_access_pass_90d', 0, 24.99, 'USD', false");
     expect(migration).toContain("pass_type = 'student-pass'");
-    expect(migration).toContain("catalog_status = 'price_anchor'");
-    expect(migration).toContain("p_sku not in ('credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d')");
+    expect(migration).toContain("catalog_status = 'draft'");
+    expect(migration).toContain("p_sku not in (");
+    expect(migration).toContain("'student_pass_90d', 'all_access_pass_90d'");
   });
 
   it('uses explicit v2 pass allowlists and owner-created email entitlements', () => {
-    expect(migration).toContain("then array['job-search-pass']");
-    expect(migration).toContain("then array['seller-pro']");
+    expect(migration).toContain("then array['job-search-pass', 'general-pass']");
+    expect(migration).toContain("then array['seller-pro', 'general-pass']");
+    expect(migration).toContain("then array['student-pass', 'general-pass']");
     expect(migration).toContain("else '{}'::text[]");
     expect(migration).toContain("'email-access-unlimited'");
     expect(migration).toContain("'email-access:' || p_tool");
@@ -44,6 +47,8 @@ describe('owner operations and email access migration', () => {
       expect(operations).toContain(text);
     }
     expect(operations).toContain('type="checkbox"');
+    expect(operations).toContain('Approve all 6 SKUs');
+    expect(operations).toContain('approve_live_paypal_catalog');
     expect(operations).not.toContain("from('admins').upsert");
     expect(adminPanel.indexOf('<AdminOperations')).toBeLessThan(adminPanel.indexOf('<h2>Platform features</h2>'));
     expect(adminPanel).toContain('Registered profiles (users)');

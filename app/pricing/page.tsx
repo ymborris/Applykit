@@ -15,13 +15,13 @@ import {
 
 export const metadata: Metadata = {
   title: 'Pricing — Free Job Seeker Tools & Seller Studio',
-  description: 'ApplyKit free-core utilities, separate CV and cover-letter download credits, and four one-time PayPal products. Production checkout requires verified live configuration and owner approval.',
+  description: 'ApplyKit free-core utilities, separate CV and cover-letter download credits, and six one-time PayPal products. Production checkout requires verified live configuration and owner approval.',
 };
 
 const productCodes = ['credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d', 'seller_pro_monthly', 'seller_pro_yearly', 'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'student_pass_90d', 'all_access_pass_90d'];
 
 function productStatus(code: string) {
-  if (isPayPalOrderProduct(code)) return 'PayPal · one-time order';
+  if (isPayPalOrderProduct(code)) return 'PayPal · pending owner approval';
   return 'Inactive anchor · checkout disabled';
 }
 
@@ -37,7 +37,7 @@ function creditLabel(tool: string, mode: PaidOutput['pricingMode'], blockSize?: 
 export default function PricingPage() {
   return (
     <ToolShell icon="credits" eyebrow="PRICING / PAYPAL" title="Pricing that keeps the useful core free" description="Preview documents for free. Each CV or cover-letter download costs one credit unless an in-scope active pass covers it. PayPal orders are one-time purchases; the billing page shows the active mode.">
-      <div className="notice notice-warning pricing-notice"><strong>PayPal one-time products</strong><p className="small">Single credit ($2.99), Starter credit pack ($4.99), Creator credit pack ($14.99), and Job Search Pass ($7.99 for 30 days) use server-side USD prices. Job Search Pass does not auto-renew. PDF/Image Plus, Seller Pro, Student Pass, and General/All Access remain inactive anchors with no product checkout or pass activation; owner-selected tool grants are separate. Sandbox orders are tests; live orders require verified production credentials and owner approval.</p></div>
+      <div className="notice notice-warning pricing-notice"><strong>PayPal one-time products</strong><p className="small">Six products use server-side USD prices: Single credit ($2.99), Starter credit pack ($4.99), Creator credit pack ($14.99), Job Search Pass ($7.99 for 30 days), Student Pass ($14.99 for 90 days), and General/All Access ($24.99 for 90 days). Passes do not auto-renew. They remain inactive and unapproved until the confirmed owner approves all six in /admin after sandbox verification. Only PDF/Image Plus and Seller Pro are inactive subscription anchors with no checkout. Sandbox orders are tests; live orders require verified production credentials and owner approval.</p></div>
 
       <section className="card pricing-section">
         <h2>Free core utilities</h2>
@@ -47,7 +47,7 @@ export default function PricingPage() {
 
       <section className="card pricing-section">
         <h2>PayPal products</h2>
-        <p className="small">Credits are spendable on paid outputs and never expire. Job Search Pass is a fixed 30-day entitlement with no auto-renew. The four products below use server-side USD prices; PDF/Image Plus, Seller Pro, Student Pass, and General/All Access are shown only as inactive anchors.</p>
+        <p className="small">Credits are spendable on paid outputs and never expire. Each pass is a fixed-term, one-time entitlement with no auto-renew. The six products below use server-side USD prices and the same owner-approval pipeline; PDF/Image Plus and Seller Pro are shown only as inactive anchors.</p>
         <div className="grid-3 pricing-product-grid">
           {productCodes.map((code) => {
             const product = PRICING_PRODUCTS.find((item) => item.code === code);
@@ -58,7 +58,7 @@ export default function PricingPage() {
               <h3>{product.name}</h3>
               <strong className="pricing-price">{product.price_cents > 0 ? `$${usdFromCents(product.price_cents)}` : 'Price not approved'}</strong>
               <p className="small">{product.product_type === 'credits' ? `${product.credits} credit${product.credits === 1 ? '' : 's'} · no expiry` : `${product.duration_days}-day pass · ${product.pass_type}`}</p>
-              <p className="small muted">{payPalSandbox ? 'USD · PayPal · one-time order' : 'Inactive anchor · no checkout'}</p>
+              <p className="small muted">{payPalSandbox ? 'USD · PayPal · one-time order · approval required' : 'Inactive anchor · no checkout'}</p>
               {payPalSandbox ? <Link className="button button-secondary button-small" href="/billing">Open PayPal billing</Link> : <p className="small muted">Checkout disabled</p>}
             </article>;
           })}
@@ -77,7 +77,7 @@ export default function PricingPage() {
             <td>{output.available ? `${creditLabel(output.tool, output.pricingMode, output.pageBlockSize, output.inputKind)}${output.activationRequired ? ' · provider-gated' : ''}` : 'Unavailable'}</td>
           </tr>)}
         </tbody></table></div>
-        <p className="small muted">Job Search Pass covers passport downloads, individual AI background downloads when that capability is implemented, OCR DOCX, CV/cover-letter downloads, and the combined CV + cover-letter ZIP. It does not auto-renew. The ZIP contains only those same two documents: without a Pass it costs 2 credits total (1 per document), and with a Pass it costs 0 extra credits. CV and cover-letter downloads are otherwise charged separately; there is no first-download or bundle discount. Credits remain the universal fallback for paid outputs not covered by an active pass. Owner-created email-access grants can cover selected available tools or all available tools and are labeled separately from Product Passes. PDF/Image Plus has no confirmed export scope; Seller Pro, Student Pass, and General/All Access checkouts remain disabled. The future Student Pass caps per 90 days are 15 plagiarism reports, 15 essays, 30 summary/flashcard/test generations, and 30 advanced-grammar documents, with credits thereafter; these caps do not activate the pass.</p>
+        <p className="small muted">Job Search Pass covers passport downloads, individual AI background downloads when that capability is implemented, OCR DOCX, CV/cover-letter downloads, and the combined CV + cover-letter ZIP. It does not auto-renew. The ZIP contains only those same two documents: without a Pass it costs 2 credits total (1 per document), and with a Pass it costs 0 extra credits. CV and cover-letter downloads are otherwise charged separately; there is no first-download or bundle discount. Credits remain the universal fallback for paid outputs not covered by an active pass. Owner-created email-access grants can cover selected available tools or all available tools and are labeled separately from Product Passes. PDF/Image Plus and Seller Pro have no checkout or grant scope. Student Pass and General/All Access use the same approval pipeline as Job Search; they are not permanent anchors. Student caps per 90 days are 15 plagiarism reports, 15 essays, 15 paraphrase documents, 30 combined summary/flashcard/test generations, 30 advanced-grammar documents, and 10 Translate blocks. General caps are 20 plagiarism reports, 20 essays, 20 Translate blocks, 50 combined AI generations, 50 advanced-grammar documents, 100 individual AI background images, 20 batch AI background images, and 30 niche searches. Cap exhaustion falls back to credits; it never hard-denies a unit.</p>
       </section>
 
       <section className="card pricing-section">

@@ -100,7 +100,9 @@ insert into public.credit_products (
   ('sandbox_photo_credit', 1, 0.00, 'USD', true, null, true, 'credits', null, null, 'Single credit — sandbox', 10, 'sandbox', null, null),
   ('sandbox_credits_starter', 5, 0.00, 'USD', true, null, true, 'credits', null, null, 'Starter credit pack — sandbox', 20, 'sandbox', null, null),
   ('sandbox_credits_creator', 20, 0.00, 'USD', true, null, true, 'credits', null, null, 'Creator credit pack — sandbox', 30, 'sandbox', null, null),
-  ('sandbox_job_search_pass', 0, 0.00, 'USD', true, null, true, 'entitlement', 'job-search-pass', 30, 'Job Search Pass — 30 days (sandbox)', 40, 'sandbox', null, null)
+  ('sandbox_job_search_pass', 0, 0.00, 'USD', true, null, true, 'entitlement', 'job-search-pass', 30, 'Job Search Pass — 30 days (sandbox)', 40, 'sandbox', null, null),
+  ('sandbox_student_pass_90d', 0, 0.00, 'USD', true, null, true, 'entitlement', 'student-pass', 90, 'Student Pass — 90 days (sandbox)', 94, 'sandbox', null, null),
+  ('sandbox_all_access_pass_90d', 0, 0.00, 'USD', true, null, true, 'entitlement', 'general-pass', 90, 'General / All Access — 90 days (sandbox)', 95, 'sandbox', null, null)
 on conflict (sku) do update set
   credit_quantity = excluded.credit_quantity,
   price = 0,
@@ -118,14 +120,23 @@ on conflict (sku) do update set
   approved_by = null,
   updated_at = now();
 
--- Explicitly keep every positive-price Pricing v2 anchor out of live checkout.
+-- Keep the four future subscription anchors inactive. The six one-time
+-- products remain draft/unapproved until the confirmed owner approves them;
+-- an already approved row is never silently reset by a migration replay.
 update public.credit_products
 set active = false, catalog_status = 'price_anchor', approved_at = null,
     approved_by = null, provider_price_id = null, updated_at = now()
 where sku in (
-  'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
-  'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly'
+  'pdf_image_plus_monthly', 'pdf_image_plus_yearly',
+  'seller_pro_monthly', 'seller_pro_yearly'
 );
+update public.credit_products
+set active = false, catalog_status = 'draft', approved_at = null,
+    approved_by = null, provider_price_id = null, updated_at = now()
+where sku in (
+  'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+  'student_pass_90d', 'all_access_pass_90d'
+) and catalog_status <> 'approved';
 
 -- One welcome credit per ApplyKit account. The idempotency key makes retries and
 -- migration replays safe; ordinary credits never expire.

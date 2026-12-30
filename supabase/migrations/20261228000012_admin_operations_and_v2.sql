@@ -23,30 +23,45 @@ update public.download_tool_scopes
 set input_kind = 'words'
 where tool in ('plagiarism-report', 'ai-essay', 'advanced-grammar', 'ai-summary', 'ai-flashcards', 'ai-practice-test', 'paraphraser');
 
--- The four founder-approved one-time products remain the only products that the
--- owner RPCs can enable. Student Pass is a price anchor, not a grant or checkout
--- product. PDF/Image Plus and Seller Pro remain inactive anchors as well.
+-- Exactly six one-time products share the confirmed-owner approval pipeline.
+-- Student and General are sellable-pending-approval, never permanent anchors.
+-- Only PDF/Image Plus and Seller Pro remain inactive subscription anchors.
 insert into public.credit_products (
   sku, credit_quantity, price, currency, active, provider_price_id, is_sandbox,
   product_type, pass_type, interval_days, name, sort_order, catalog_status,
   approved_at, approved_by
-) values (
-  'student_pass_90d', 0, 14.99, 'USD', false, null, false, 'entitlement',
-  'student-pass', 90, 'Student Pass — 90 days anchor', 94, 'price_anchor', null, null
-) on conflict (sku) do update set
-  credit_quantity = 0, price = 14.99, currency = 'USD', active = false,
-  provider_price_id = null, is_sandbox = false, product_type = 'entitlement',
-  pass_type = 'student-pass', interval_days = 90,
-  name = 'Student Pass — 90 days anchor', sort_order = 94,
-  catalog_status = 'price_anchor', approved_at = null, approved_by = null,
+) values
+  ('student_pass_90d', 0, 14.99, 'USD', false, null, false, 'entitlement',
+   'student-pass', 90, 'Student Pass — 90 days', 94, 'draft', null, null),
+  ('all_access_pass_90d', 0, 24.99, 'USD', false, null, false, 'entitlement',
+   'general-pass', 90, 'General / All Access — 90 days', 95, 'draft', null, null)
+on conflict (sku) do update set
+  credit_quantity = excluded.credit_quantity,
+  price = excluded.price,
+  currency = excluded.currency,
+  provider_price_id = null,
+  is_sandbox = false,
+  product_type = excluded.product_type,
+  pass_type = excluded.pass_type,
+  interval_days = excluded.interval_days,
+  name = excluded.name,
+  sort_order = excluded.sort_order,
   updated_at = now();
+
+update public.credit_products
+set active = false, catalog_status = 'draft', approved_at = null,
+    approved_by = null, provider_price_id = null, updated_at = now()
+where sku in (
+  'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+  'student_pass_90d', 'all_access_pass_90d'
+) and catalog_status <> 'approved';
 
 update public.credit_products
 set active = false, catalog_status = 'price_anchor', approved_at = null,
     approved_by = null, provider_price_id = null, updated_at = now()
 where sku in (
   'pdf_image_plus_monthly', 'pdf_image_plus_yearly',
-  'seller_pro_monthly', 'seller_pro_yearly', 'student_pass_90d'
+  'seller_pro_monthly', 'seller_pro_yearly'
 );
 
 -- Close the legacy broad admin catalog-write path. Authenticated users keep
@@ -57,18 +72,26 @@ revoke insert, update, delete on public.credit_products from public, anon, authe
 grant select on public.credit_products to authenticated;
 grant all on public.credit_products to service_role;
 
--- v2 pass scope is an allowlist, not a collection of overlapping subscriptions.
--- Job Search Pass: only the six confirmed application/passport/OCR outputs.
--- Seller Pro (future/inactive product): only the four confirmed Seller outputs.
--- Every other tool and every other pass type receives no pass coverage.
+-- Pass scope is an allowlist with General as the union of Job, Student, and
+-- Seller coverage. Student does not cover passport/CV/seller/niche outputs.
+-- Provider-backed rows remain unavailable until their measured-cost spikes pass.
 update public.download_tool_scopes
 set allowed_pass_types = case
   when tool in (
-    'passport-full', 'ai-background-full', 'pdf-ocr-docx', 'cv-export',
+    'passport-full', 'ai-background-full', 'cv-export',
     'cover-letter-export', 'application-bundle-export'
-  ) then array['job-search-pass']
-  when tool in ('niche-report', 'seller-pack', 'brand-kit-expanded', 'ai-background-batch')
-    then array['seller-pro']
+  ) then array['job-search-pass', 'general-pass']
+  when tool in (
+    'pdf-ocr-docx', 'advanced-grammar', 'pdf-edit', 'edit_pdf', 'translate_block'
+  ) then array['job-search-pass', 'student-pass', 'general-pass']
+  when tool in (
+    'plagiarism-report', 'ai-essay', 'ai-summary', 'ai-flashcards',
+    'ai-practice-test', 'paraphraser', 'flashcard-pdf'
+  ) then array['student-pass', 'general-pass']
+  when tool in (
+    'niche-report', 'seller-pack', 'brand-kit-expanded',
+    'seller-keyword-report', 'ai-background-batch'
+  ) then array['seller-pro', 'general-pass']
   else '{}'::text[]
 end;
 
@@ -100,6 +123,28 @@ on conflict (tool) do update set
   requires_spec = excluded.requires_spec,
   available = excluded.available,
   input_kind = excluded.input_kind;
+
+-- Reapply the final matrix after the catalog upsert so no row retains an older
+-- six-product or anchor-only allowlist.
+update public.download_tool_scopes
+set allowed_pass_types = case
+  when tool in (
+    'passport-full', 'ai-background-full', 'cv-export',
+    'cover-letter-export', 'application-bundle-export'
+  ) then array['job-search-pass', 'general-pass']
+  when tool in (
+    'pdf-ocr-docx', 'advanced-grammar', 'pdf-edit', 'edit_pdf', 'translate_block'
+  ) then array['job-search-pass', 'student-pass', 'general-pass']
+  when tool in (
+    'plagiarism-report', 'ai-essay', 'ai-summary', 'ai-flashcards',
+    'ai-practice-test', 'paraphraser', 'flashcard-pdf'
+  ) then array['student-pass', 'general-pass']
+  when tool in (
+    'niche-report', 'seller-pack', 'brand-kit-expanded',
+    'seller-keyword-report', 'ai-background-batch'
+  ) then array['seller-pro', 'general-pass']
+  else '{}'::text[]
+end;
 
 -- Owner-facing catalog and platform-control records. There are no browser write
 -- policies: all mutations go through the owner-checked RPCs below.
@@ -227,8 +272,8 @@ $$;
 revoke all on function public.set_platform_controls(boolean, boolean, boolean) from public, anon, authenticated;
 grant execute on function public.set_platform_controls(boolean, boolean, boolean) to authenticated, service_role;
 
--- Enable/disable individual live products without allowing an inactive anchor
--- (including Student Pass) to become a checkout product.
+-- Enable/disable only the six one-time products through the confirmed-owner
+-- pipeline. PDF/Image Plus and Seller Pro remain inactive anchors.
 create or replace function public.set_live_product_enabled(p_sku text, p_enabled boolean)
 returns jsonb language plpgsql security definer set search_path = public, auth
 as $$
@@ -238,7 +283,10 @@ declare
 begin
   perform public.assert_admin_owner();
   if p_enabled is null then raise exception 'enabled value is required'; end if;
-  if p_sku not in ('credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d') then
+  if p_sku not in (
+    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+    'student_pass_90d', 'all_access_pass_90d'
+  ) then
     raise exception 'product is not in the approved live catalog';
   end if;
   select * into v_product from public.credit_products where sku = p_sku for update;
@@ -248,6 +296,8 @@ begin
     or (p_sku = 'credits_starter' and v_product.credit_quantity = 5 and v_product.price = 4.99 and v_product.product_type = 'credits' and v_product.pass_type is null and v_product.interval_days is null)
     or (p_sku = 'credits_creator' and v_product.credit_quantity = 20 and v_product.price = 14.99 and v_product.product_type = 'credits' and v_product.pass_type is null and v_product.interval_days is null)
     or (p_sku = 'job_search_pass_30d' and v_product.credit_quantity = 0 and v_product.price = 7.99 and v_product.product_type = 'entitlement' and v_product.pass_type = 'job-search-pass' and v_product.interval_days = 30)
+    or (p_sku = 'student_pass_90d' and v_product.credit_quantity = 0 and v_product.price = 14.99 and v_product.product_type = 'entitlement' and v_product.pass_type = 'student-pass' and v_product.interval_days = 90)
+    or (p_sku = 'all_access_pass_90d' and v_product.credit_quantity = 0 and v_product.price = 24.99 and v_product.product_type = 'entitlement' and v_product.pass_type = 'general-pass' and v_product.interval_days = 90)
   ) or v_product.currency <> 'USD' or v_product.price <= 0) then
     raise exception 'live product terms do not match the approved catalog';
   end if;
@@ -258,7 +308,7 @@ begin
     where sku = p_sku;
   else
     update public.credit_products
-    set active = false, catalog_status = 'price_anchor', approved_at = null,
+    set active = false, catalog_status = 'draft', approved_at = null,
         approved_by = null, provider_price_id = null, updated_at = now()
     where sku = p_sku;
   end if;
@@ -291,7 +341,9 @@ begin
   perform public.set_live_product_enabled('credits_starter', p_enabled);
   perform public.set_live_product_enabled('credits_creator', p_enabled);
   perform public.set_live_product_enabled('job_search_pass_30d', p_enabled);
-  return 4;
+  perform public.set_live_product_enabled('student_pass_90d', p_enabled);
+  perform public.set_live_product_enabled('all_access_pass_90d', p_enabled);
+  return 6;
 end;
 $$;
 revoke all on function public.set_live_payments_enabled(boolean) from public, anon, authenticated;

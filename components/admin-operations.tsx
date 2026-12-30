@@ -38,7 +38,7 @@ type AccessGrant = {
   created_at: string;
 };
 
-const liveSkus = ['credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'] as const;
+const liveSkus = ['credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d', 'student_pass_90d', 'all_access_pass_90d'] as const;
 
 const emptyGrantForm = {
   email: '',
@@ -160,6 +160,18 @@ export function AdminOperations({
     }
   }
 
+  async function approveAllProducts() {
+    if (!isOwner) return;
+    setProductBusy('approve-all'); setError(''); setNotice('');
+    const { data, error: approvalError } = await client.rpc('approve_live_paypal_catalog', {});
+    setProductBusy('');
+    if (approvalError) setError(approvalError.message);
+    else {
+      setNotice(`Approved ${data ?? 6} one-time SKUs for the confirmed owner. PDF/Image Plus and Seller Pro anchors remain inactive.`);
+      refresh();
+    }
+  }
+
   async function setCreditCatalogEnabled(enabled: boolean) {
     if (!isOwner) return;
     setProductBusy('credit-catalog'); setError(''); setNotice('');
@@ -254,21 +266,22 @@ export function AdminOperations({
 
     <section className="card" id="owner-catalog-controls">
       <h2>Live catalog toggles</h2>
-      <p className="small">Only these four one-time products can be enabled. Enabling a product records the confirmed signed-in owner; it does not change provider credentials or approve an inactive anchor.</p>
+      <p className="small">Exactly six one-time products share the owner-approval pipeline. Approve all six only after sandbox verification; enabling a product records the confirmed signed-in owner and does not change provider credentials or activate an inactive anchor.</p>
       <div className="table-wrap"><table><thead><tr><th>Product</th><th>Terms</th><th>State</th><th>Owner action</th></tr></thead><tbody>
         {products.filter((product) => liveSkus.includes(product.sku as typeof liveSkus[number])).map((product) => <tr key={product.sku}>
           <td><strong>{product.name ?? product.sku}</strong><br /><span className="mono small">{product.sku}</span></td>
           <td>${Number(product.price).toFixed(2)} · {product.product_type === 'credits' ? `${product.credit_quantity} credit${product.credit_quantity === 1 ? '' : 's'}` : `${product.interval_days}-day pass`}</td>
-          <td>{product.active ? 'Enabled' : 'Disabled / anchor'}</td>
+          <td>{product.active ? 'Enabled' : 'Disabled / pending approval'}</td>
           <td><button className="button button-secondary button-small" type="button" onClick={() => { void toggleProduct(product); }} disabled={productBusy === product.sku}>{productBusy === product.sku ? 'Saving…' : product.active ? 'Disable' : 'Enable'}</button></td>
         </tr>)}
       </tbody></table></div>
       <div className="form-actions">
+        <button className="button button-primary button-small" type="button" onClick={() => { void approveAllProducts(); }} disabled={productBusy === 'approve-all'}>{productBusy === 'approve-all' ? 'Approving…' : 'Approve all 6 SKUs'}</button>
         <button className="button button-secondary button-small" type="button" onClick={() => { void setCreditCatalogEnabled(true); }} disabled={productBusy === 'credit-catalog' || !products.some((product) => liveSkus.includes(product.sku as typeof liveSkus[number]) && product.product_type === 'credits' && !product.active)}>{productBusy === 'credit-catalog' ? 'Saving…' : 'Enable all credit products'}</button>
         <button className="button button-danger button-small" type="button" onClick={() => { void setCreditCatalogEnabled(false); }} disabled={productBusy === 'credit-catalog' || !products.some((product) => liveSkus.includes(product.sku as typeof liveSkus[number]) && product.product_type === 'credits' && product.active)}>{productBusy === 'credit-catalog' ? 'Saving…' : 'Disable all credit products'}</button>
       </div>
       <p className="small muted">These buttons change only the three credit products’ availability for new checkout. They do not erase balances, cancel purchases, or grant access to inactive anchors.</p>
-      <p className="small muted">Inactive anchors — no Buy button, checkout RPC, or product-pass grant (owner-selected tool access is separate): {products.filter((product) => !liveSkus.includes(product.sku as typeof liveSkus[number]) && !product.is_sandbox).map((product) => product.sku).join(', ') || 'PDF/Image Plus, Seller Pro, Student Pass'}.</p>
+      <p className="small muted">Inactive anchors — no Buy button, checkout RPC, or product-pass grant (owner-selected tool access is separate): {products.filter((product) => !liveSkus.includes(product.sku as typeof liveSkus[number]) && !product.is_sandbox).map((product) => product.sku).join(', ') || 'PDF/Image Plus, Seller Pro'}.</p>
     </section>
 
     <section className="card" id="owner-email-access">

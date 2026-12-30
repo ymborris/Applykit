@@ -123,7 +123,7 @@ PAYPAL_LIVE_WEBHOOK_ID=
 NEXT_PUBLIC_SITE_URL=https://applykit.ymlux.shop
 ```
 
-Netlify supplies `NODE_ENV=production`; do not add a separate `NODE_ENV` variable. Live mode also needs active, positive-price, non-sandbox products in ApplyKit’s `credit_products` table and a confirmed owner recorded by `approve_live_paypal_catalog`, which validates the exact four catalog terms. Migration `20261228000006_pricing_ledger_fulfillment` adds inactive price anchors only; it does not activate a paid catalog or approve live payments. The code fails closed if live credentials, production mode, explicit opt-in, or a paid catalog entry is missing. Generic `PAYPAL_*` credentials are sandbox-only and are never used for live checkout; verify the dedicated live values in the Netlify UI without exposing them.
+Netlify supplies `NODE_ENV=production`; do not add a separate `NODE_ENV` variable. Live mode also needs active, positive-price, non-sandbox products in ApplyKit’s `credit_products` table and a confirmed owner recorded by `approve_live_paypal_catalog`, which validates the exact six proposed catalog terms. Migration `20261228000006_pricing_ledger_fulfillment` adds inactive price anchors only; it does not activate a paid catalog or approve live payments. The code fails closed if live credentials, production mode, explicit opt-in, or a paid catalog entry is missing. Generic `PAYPAL_*` credentials are sandbox-only and are never used for live checkout; verify the dedicated live values in the Netlify UI without exposing them.
 
 ## Settings outside Netlify environment variables
 

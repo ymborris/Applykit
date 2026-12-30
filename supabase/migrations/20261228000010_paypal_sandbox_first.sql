@@ -2,24 +2,28 @@
 -- Local until separately approved and applied to ApplyKit only. Apply after
 -- migrations 000006, 000008, and 000009; never run this against MarketLift.
 --
--- The four positive-price rows are approved for PayPal SANDBOX one-time Orders
--- API orders. approved_by is deliberately null so live checkout stays locked
--- until a separate live approval identity is recorded. PDF/Image Plus and
--- Seller Pro remain inactive anchors. No row below creates a recurring plan.
+-- The six positive-price rows are one-time catalog terms, not an activation.
+-- They remain inactive/draft with no approval identity until the confirmed
+-- owner uses /admin after sandbox verification. PDF/Image Plus and Seller Pro
+-- remain the only inactive subscription anchors. No row creates a recurring plan.
 
 insert into public.credit_products (
   sku, credit_quantity, price, currency, active, provider_price_id, is_sandbox,
   product_type, pass_type, interval_days, name, sort_order, catalog_status,
   approved_at, approved_by
 ) values
-  ('credits_single', 1, 2.99, 'USD', true, null, false, 'credits', null, null,
-   'Single credit', 10, 'approved', now(), null),
-  ('credits_starter', 5, 4.99, 'USD', true, null, false, 'credits', null, null,
-   'Starter credit pack', 20, 'approved', now(), null),
-  ('credits_creator', 20, 14.99, 'USD', true, null, false, 'credits', null, null,
-   'Creator credit pack', 30, 'approved', now(), null),
-  ('job_search_pass_30d', 0, 7.99, 'USD', true, null, false, 'entitlement',
-   'job-search-pass', 30, 'Job Search Pass — 30 days', 40, 'approved', now(), null),
+  ('credits_single', 1, 2.99, 'USD', false, null, false, 'credits', null, null,
+   'Single credit', 10, 'draft', null, null),
+  ('credits_starter', 5, 4.99, 'USD', false, null, false, 'credits', null, null,
+   'Starter credit pack', 20, 'draft', null, null),
+  ('credits_creator', 20, 14.99, 'USD', false, null, false, 'credits', null, null,
+   'Creator credit pack', 30, 'draft', null, null),
+  ('job_search_pass_30d', 0, 7.99, 'USD', false, null, false, 'entitlement',
+   'job-search-pass', 30, 'Job Search Pass — 30 days', 40, 'draft', null, null),
+  ('student_pass_90d', 0, 14.99, 'USD', false, null, false, 'entitlement',
+   'student-pass', 90, 'Student Pass — 90 days', 94, 'draft', null, null),
+  ('all_access_pass_90d', 0, 24.99, 'USD', false, null, false, 'entitlement',
+   'general-pass', 90, 'General / All Access — 90 days', 95, 'draft', null, null),
   ('pdf_image_plus_monthly', 0, 4.99, 'USD', false, null, false, 'entitlement',
    'pdf-image-plus', 30, 'PDF/Image Plus — monthly anchor', 90, 'price_anchor', null, null),
   ('pdf_image_plus_yearly', 0, 39.00, 'USD', false, null, false, 'entitlement',
@@ -32,7 +36,6 @@ on conflict (sku) do update set
   credit_quantity = excluded.credit_quantity,
   price = excluded.price,
   currency = excluded.currency,
-  active = excluded.active,
   provider_price_id = null,
   is_sandbox = false,
   product_type = excluded.product_type,
@@ -40,19 +43,26 @@ on conflict (sku) do update set
   interval_days = excluded.interval_days,
   name = excluded.name,
   sort_order = excluded.sort_order,
-  catalog_status = excluded.catalog_status,
-  approved_at = case
-    when excluded.catalog_status = 'approved'
-    then coalesce(public.credit_products.approved_at, excluded.approved_at)
-    else null
-  end,
-  -- Sandbox approval is explicit in this migration; never invent an auth user.
-  approved_by = null,
   updated_at = now();
 
--- Only the four requested non-sandbox SKUs may be checkout-enabled. Existing
--- purchase snapshots and ledger rows are not changed by deactivating a catalog
--- row. Zero-price mock sandbox products remain a separate local test catalog.
+-- Only the six requested non-sandbox SKUs may be checkout-enabled after owner
+-- approval. Preserve an already approved row; otherwise keep it draft and
+-- inactive. Existing purchase snapshots and ledger rows are never rewritten.
+update public.credit_products
+set active = false,
+    catalog_status = 'draft',
+    approved_at = null,
+    approved_by = null,
+    provider_price_id = null,
+    updated_at = now()
+where not is_sandbox
+  and sku in (
+    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+    'student_pass_90d', 'all_access_pass_90d'
+  )
+  and catalog_status <> 'approved';
+
+-- Every other real row is an inactive anchor and cannot be checked out.
 update public.credit_products
 set active = false,
     catalog_status = 'price_anchor',
@@ -62,7 +72,8 @@ set active = false,
     updated_at = now()
 where not is_sandbox
   and sku not in (
-    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'
+    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+    'student_pass_90d', 'all_access_pass_90d'
   );
 
 -- Keep the pass scope explicit: individual AI background, passport, OCR DOCX,
@@ -86,8 +97,9 @@ set cancel_at_period_end = true, updated_at = now()
 where provider like 'paypal:%'
   and provider_subscription_id like 'purchase:%';
 
--- PayPal sandbox approval does not require a fabricated auth user, but live
--- checkout always does. Keep the existing idempotency and snapshot behavior.
+-- Real PayPal catalog rows start draft/inactive. Sandbox REST requires the
+-- catalog approval state; live checkout additionally requires a real owner
+-- identity. Keep the existing idempotency and snapshot behavior.
 create or replace function public.create_provider_checkout(
   p_purchase_id uuid,
   p_user_id uuid,
@@ -121,9 +133,10 @@ begin
   end if;
   if p_paid_catalog then
     if p_sku not in (
-      'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'
+      'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+      'student_pass_90d', 'all_access_pass_90d'
     ) then
-      raise exception 'product is not in the PayPal sandbox-first catalog';
+      raise exception 'product is not in the six-product PayPal catalog';
     end if;
     -- Paid catalog rows must never be attached to the mock provider. Otherwise
     -- a mock capture could fulfill a positive-price purchase without a provider
@@ -137,12 +150,18 @@ begin
     if v_product.catalog_status <> 'approved' or v_product.approved_at is null then
       raise exception 'paid product catalog approval is required';
     end if;
-    -- Sandbox-first approval is migration-scoped. Live checkout must always
-    -- have a real approval identity and must never inherit sandbox approval.
+    -- Live checkout must always have a real approval identity. The migration
+    -- leaves all six rows pending until the confirmed owner activates them.
     if p_provider = 'paypal:live' and v_product.approved_by is null then
       raise exception 'live product catalog approval requires an approved_by user';
     end if;
-  elsif p_provider = 'paypal:live' or not v_product.is_sandbox or v_product.price <> 0 then
+  elsif p_provider = 'paypal:live'
+    or not v_product.is_sandbox
+    or v_product.price <> 0
+    or p_sku not in (
+      'sandbox_photo_credit', 'sandbox_credits_starter', 'sandbox_credits_creator',
+      'sandbox_job_search_pass', 'sandbox_student_pass_90d', 'sandbox_all_access_pass_90d'
+    ) then
     raise exception 'sandbox product not found';
   end if;
 
@@ -263,6 +282,12 @@ begin
   if v_purchase.provider is not null and v_purchase.provider <> p_provider then
     raise exception 'purchase provider mismatch';
   end if;
+  -- Serialize same-pass repurchases before selecting the current expiry. The
+  -- purchase row lock alone does not protect two different pending purchases.
+  perform pg_advisory_xact_lock(
+    hashtext('applykit:purchase-fulfillment'),
+    hashtext(v_purchase.user_id::text || ':' || coalesce(v_purchase.product_snapshot->>'pass_type', v_purchase.sku))
+  );
   if coalesce(p_verification->>'method', '') in ('mock_capture', 'mock_refund', 'hmac_webhook')
     and v_purchase.amount <> 0 then
     raise exception 'mock fulfillment requires a zero-price sandbox purchase';
@@ -346,6 +371,22 @@ begin
     if v_product_type not in ('credits', 'entitlement') or v_credit_quantity < 0
       or (v_interval_days is not null and v_interval_days < 1) then
       raise exception 'purchase order snapshot contains invalid product terms';
+    end if;
+    -- PDF/Image Plus and Seller Pro are display anchors only. A verified event
+    -- can reconcile an old refund, but can never create a new anchor grant.
+    if p_status = 'paid' and v_purchase.status <> 'paid'
+      and v_purchase.sku in (
+        'pdf_image_plus_monthly', 'pdf_image_plus_yearly',
+        'seller_pro_monthly', 'seller_pro_yearly'
+      ) then
+      raise exception 'inactive anchor products cannot be fulfilled';
+    end if;
+    if p_provider like 'paypal:%' and p_status = 'paid' and v_purchase.status <> 'paid'
+      and v_purchase.sku not in (
+        'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+        'student_pass_90d', 'all_access_pass_90d'
+      ) then
+      raise exception 'product is not in the six-product PayPal catalog';
     end if;
   end if;
 

@@ -147,7 +147,7 @@ alter table public.translate_batches enable row level security;
 revoke all on public.translate_batches from public, anon, authenticated;
 grant all on public.translate_batches to service_role;
 
--- Owner-only activation is separate from the four approved checkout products.
+-- Owner-only activation is separate from the six pending checkout products.
 -- A positive budget and an explicit cost-spike evidence record are mandatory;
 -- Translate additionally requires a reviewed layout sample.
 create or replace function public.set_provider_unit_control(

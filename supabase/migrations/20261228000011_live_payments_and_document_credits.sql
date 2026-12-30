@@ -544,7 +544,7 @@ begin
     raise exception 'owner approval required for live PayPal catalog';
   end if;
 
-  -- Approve only the exact founder-approved catalog. In particular, do not
+  -- Approve only the exact six founder-approved one-time products. Do not
   -- approve a row whose price, quantity, currency, or Pass terms were changed.
   if (
     select count(*)
@@ -552,7 +552,9 @@ begin
       ('credits_single', 1, 2.99::numeric, 'credits', null::text, null::integer),
       ('credits_starter', 5, 4.99::numeric, 'credits', null::text, null::integer),
       ('credits_creator', 20, 14.99::numeric, 'credits', null::text, null::integer),
-      ('job_search_pass_30d', 0, 7.99::numeric, 'entitlement', 'job-search-pass'::text, 30)
+      ('job_search_pass_30d', 0, 7.99::numeric, 'entitlement', 'job-search-pass'::text, 30),
+      ('student_pass_90d', 0, 14.99::numeric, 'entitlement', 'student-pass'::text, 90),
+      ('all_access_pass_90d', 0, 24.99::numeric, 'entitlement', 'general-pass'::text, 90)
     ) as expected(sku, credit_quantity, price, product_type, pass_type, interval_days)
     join public.credit_products as actual on actual.sku = expected.sku
     where not actual.is_sandbox
@@ -562,13 +564,14 @@ begin
       and actual.product_type = expected.product_type
       and actual.pass_type is not distinct from expected.pass_type
       and actual.interval_days is not distinct from expected.interval_days
-  ) <> 4 then
-    raise exception 'the four-product live PayPal catalog terms do not match the approved prices and quantities';
+  ) <> 6 then
+    raise exception 'the six-product live PayPal catalog terms do not match the approved prices and quantities';
   end if;
   if exists (
     select 1 from public.credit_products
     where not is_sandbox and active and sku not in (
-      'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'
+      'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+      'student_pass_90d', 'all_access_pass_90d'
     )
   ) then
     raise exception 'PDF/Image Plus and Seller Pro anchors must remain inactive';
@@ -578,11 +581,12 @@ begin
   set active = true, catalog_status = 'approved', approved_at = now(), approved_by = v_approver,
       provider_price_id = null, updated_at = now()
   where not is_sandbox and price > 0 and sku in (
-    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d'
+    'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
+    'student_pass_90d', 'all_access_pass_90d'
   );
   get diagnostics v_updated = row_count;
-  if v_updated <> 4 then
-    raise exception 'the four-product live PayPal catalog is incomplete';
+  if v_updated <> 6 then
+    raise exception 'the six-product live PayPal catalog is incomplete';
   end if;
   return v_updated;
 end;
