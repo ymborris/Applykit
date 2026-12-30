@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Account' };
 
 export default function AccountPage() {
   return (
-    <ToolShell eyebrow="ACCOUNT" title="Account & profile" description="Create an ApplyKit account for your profile, purchase history, and entitlements, or continue with browser-local tools.">
+    <ToolShell icon="account" eyebrow="ACCOUNT" title="Account & profile" description="Create an ApplyKit account for your profile, purchase history, and entitlements, or continue with browser-local tools.">
       <div className="grid-2">
         <section className="card auth-panel">
           <h2>Sign in or create an account</h2>

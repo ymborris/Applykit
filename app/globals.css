@@ -128,6 +128,88 @@ h3 { margin-bottom: 10px; font-size: 20px; letter-spacing: -0.025em; }
 .card + .card { margin-top: 18px; }
 .card h2, .card h3 { margin-bottom: 8px; }
 .card p { color: var(--muted); }
+.job-seekers-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 20px; padding: 12px 16px; border: 1px solid #d8d1fa; border-radius: 12px; background: var(--primary-soft); }
+.job-seekers-nav > strong { color: var(--primary); font-size: 13px; }
+.job-seekers-nav > div { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.job-seekers-nav a { color: var(--ink); font-size: 13px; font-weight: 700; }
+.job-seekers-nav a:hover { color: var(--primary); }
+.job-hub-notice { margin-bottom: 20px; }
+.job-hub-grid { align-items: stretch; }
+.job-hub-grid .card { display: flex; flex-direction: column; }
+.job-hub-grid .card > a { margin-top: auto; padding-top: 12px; color: var(--primary); font-weight: 800; }
+.pricing-notice { margin-bottom: 20px; }
+.pricing-section + .pricing-section { margin-top: 20px; }
+.pricing-route-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pricing-route-list a { padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fafbfe; color: var(--primary); font-size: 12px; font-weight: 700; }
+.pricing-product-grid { margin-top: 18px; }
+.pricing-product { display: flex; flex-direction: column; align-items: flex-start; }
+.pricing-product .pill { margin-bottom: 12px; }
+.pricing-product h3 { margin-top: 0; }
+.pricing-price { display: block; margin: 8px 0; color: var(--primary); font-size: 28px; }
+.pricing-product .button { margin-top: auto; }
+.pricing-steps { padding-left: 22px; color: var(--muted); }
+.pricing-steps li + li { margin-top: 8px; }
+.seller-research-grid { align-items: start; }
+.keyword-studio { display: grid; gap: 20px; margin-top: 20px; }
+.keyword-studio-card .table-wrap { margin-top: 12px; }
+.keyword-studio-card table { min-width: 640px; }
+.keyword-studio-card .form-actions { margin-top: 12px; }
+.keyword-idea-results { margin-top: 16px; }
+.research-result { margin-top: 16px; }
+.research-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fafbfe; }
+.research-card + .research-card { margin-top: 12px; }
+.research-card h3 { margin-bottom: 6px; }
+.research-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.research-badge { display: inline-block; padding: 4px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 700; }
+.research-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.research-metric { padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.research-metric span { display: block; color: var(--muted); font-size: 11px; }
+.research-metric strong { display: block; margin-top: 3px; }
+.research-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
+.research-links a { color: var(--primary); font-size: 13px; font-weight: 700; }
+.fit-breakdown { margin: 10px 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+.paid-export { display: grid; gap: 8px; margin-top: 14px; }
+.paid-export .button { align-self: start; }
+.paid-export .notice { margin: 0; }
+.preview-only-note { margin-top: 12px; }
+.evidence-badge { flex-shrink: 0; text-transform: none; letter-spacing: 0; }
+.evidence-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0; color: var(--muted); font-size: 11px; }
+.evidence-legend .pill { margin-right: 2px; }
+.fit-breakdown li + li { margin-top: 9px; }
+.fit-breakdown .pill { margin-left: 4px; }
+.niche-report-card { margin-bottom: 18px; }
+.niche-report-card h3 { margin-top: 22px; }
+.niche-report-card h4 { margin: 16px 0 8px; }
+.niche-report-card section > p { margin-bottom: 10px; }
+.planner-outline-list { padding-left: 22px; color: var(--muted); }
+.planner-outline-list li + li { margin-top: 10px; }
+.planner-outline-list strong { color: var(--ink); }
+.report-tool-link { display: inline-block; margin-left: 5px; color: var(--primary); font-weight: 700; }
+.weekly-outline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.weekly-outline section { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfe; }
+.weekly-outline h4 { margin: 0 0 5px; }
+.weekly-outline p { margin: 0; }
+.locked-niche-card { border-style: dashed; background: #fafbfe; }
+.locked-niche-card h3 { margin-bottom: 6px; }
+.locked-niche-card p { margin-bottom: 0; }
+.unlock-card { border-color: #d8d1fa; background: linear-gradient(135deg, #fff, var(--primary-soft)); }
+.unlocked-report-list { display: grid; gap: 18px; }
+.unlocked-report-list .niche-report-card { margin-bottom: 0; }
+.compare-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.compare-toolbar > strong { color: var(--ink); font-size: 13px; }
+.comparison-card { margin-bottom: 18px; }
+.planner-task-list { display: grid; gap: 12px; margin: 14px 0; padding: 0; list-style: none; counter-reset: planner-day; }
+.planner-task { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfe; }
+.planner-task .field { margin: 12px 0 0; }
+.planner-task .button { margin-top: 10px; }
+.weekly-planner-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.weekly-planner-grid .card + .card { margin-top: 0; }
+.planner-week { padding: 16px; }
+.planner-week .field { margin-bottom: 12px; }
+.launch-board-card { margin-top: 18px; }
+.saved-boards { margin-top: 18px; }
+.saved-boards .file-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.niche-planner-workspace { scroll-margin-top: 90px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .field { display: grid; gap: 7px; margin-bottom: 16px; }
@@ -205,6 +287,14 @@ th, td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; 
 th { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 td.mono { overflow-wrap: anywhere; }
 .admin-panel > .card + .card { margin-top: 18px; }
+.admin-section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.admin-section-nav a { padding: 7px 10px; border: 1px solid #d8d1fa; border-radius: 8px; color: var(--primary); background: var(--primary-soft); font-size: 12px; font-weight: 800; }
+.admin-section-nav a:hover { border-color: var(--primary); }
+.admin-tool-picker { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfe; }
+.admin-tool-picker summary { cursor: pointer; color: var(--primary); font-size: 13px; font-weight: 800; }
+.admin-tool-picker-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.admin-tool-picker-menu .checkbox-row { align-items: flex-start; }
+.admin-tool-picker-menu .mono { overflow-wrap: anywhere; }
 .grid-3 .card + .card { margin-top: 0; }
 
 @media (max-width: 900px) {
@@ -220,13 +310,13 @@ td.mono { overflow-wrap: anywhere; }
   .brand { font-size: 18px; }
   .brand-mark { width: 32px; height: 32px; }
   .main-nav { gap: 12px; font-size: 12px; }
-  .main-nav a.nav-pdf-tools, .main-nav a.nav-image-tools, .main-nav a.nav-cv-letters { display: none; }
+  .main-nav a.nav-pdf-tools, .main-nav a.nav-image-tools, .main-nav a.nav-secondary-tool { display: none; }
   .hero { padding: 48px 0; }
   .hero-copy { font-size: 16px; }
   .section-shell { padding-top: 42px; padding-bottom: 42px; }
   .section-heading, .info-banner, .footer-grid { display: block; }
   .section-heading p { margin-top: 12px; }
-  .suite-grid, .grid-2, .grid-3, .form-row { grid-template-columns: 1fr; }
+  .suite-grid, .grid-2, .grid-3, .form-row, .weekly-outline, .weekly-planner-grid, .admin-tool-picker-menu { grid-template-columns: 1fr; }
   .suite-card { min-height: 0; }
   .suite-card p { min-height: 0; }
   .info-banner .button { margin-top: 20px; }

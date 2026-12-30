@@ -2,14 +2,28 @@ import { PDFDocument, rgb, type PDFPage, type PDFFont } from 'pdf-lib';
 import type { Profile } from '@/lib/profile';
 import { profileToText } from '@/lib/profile';
 import { getCvDocumentData, type CvSection } from '@/lib/cv-document';
-import type { CvTemplate } from '@/lib/cv-templates';
+import { getCvTemplateDefinition, type CvTemplate } from '@/lib/cv-templates';
 import { blobFromBytes } from '@/lib/blob';
 import { embedPdfFonts, sanitizePdfText, type PdfFontBytes } from '@/lib/pdf-font';
 
 const ink = rgb(0.09, 0.14, 0.24);
 const muted = rgb(0.35, 0.40, 0.50);
-const accent = rgb(0.34, 0.34, 0.84);
-const sidebar = rgb(0.94, 0.94, 1);
+const accents = {
+  violet: rgb(0.34, 0.34, 0.84),
+  blue: rgb(0.16, 0.42, 0.72),
+  green: rgb(0.10, 0.48, 0.38),
+  navy: rgb(0.10, 0.16, 0.30),
+  orange: rgb(0.72, 0.38, 0.12),
+  gray: rgb(0.42, 0.46, 0.54),
+} as const;
+const sidebarTints = {
+  violet: rgb(0.94, 0.94, 1),
+  blue: rgb(0.93, 0.97, 1),
+  green: rgb(0.93, 0.98, 0.96),
+  navy: rgb(0.94, 0.95, 0.98),
+  orange: rgb(1, 0.96, 0.91),
+  gray: rgb(0.96, 0.97, 0.98),
+} as const;
 
 export type ProfilePdfOptions = {
   template?: CvTemplate;
@@ -49,14 +63,16 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
   const text = profileToText(profile, mode);
   const { regular, bold } = await embedPdfFonts(document, text, { fontBytes: options.fontBytes });
 
+  const definition = getCvTemplateDefinition(template);
   const settings = {
-    classic: { margin: 52, nameSize: 25, sectionSize: 10, headlineSize: 13, sidebar: false },
-    modern: { margin: 58, nameSize: 28, sectionSize: 11, headlineSize: 14, sidebar: false },
-    compact: { margin: 42, nameSize: 22, sectionSize: 10, headlineSize: 13, sidebar: false },
-    'modern-sidebar': { margin: 48, nameSize: 25, sectionSize: 11, headlineSize: 13, sidebar: true },
-    'modern-bold': { margin: 52, nameSize: 31, sectionSize: 12, headlineSize: 15, sidebar: false },
-    'modern-clean': { margin: 66, nameSize: 25, sectionSize: 10, headlineSize: 13, sidebar: false },
-  }[template];
+    margin: definition.margin,
+    nameSize: definition.nameSize,
+    sectionSize: definition.sectionSize,
+    headlineSize: definition.headlineSize,
+    sidebar: definition.layout === 'sidebar',
+  };
+  const accent = accents[definition.accent];
+  const sidebar = sidebarTints[definition.accent];
   const textX = settings.sidebar ? 178 : settings.margin;
   const contentWidth = pageWidth - textX - settings.margin;
   const sideX = 24;
@@ -70,10 +86,10 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
       target.drawRectangle({ x: 0, y: 0, width: 145, height: pageHeight, color: sidebar });
       target.drawRectangle({ x: 145, y: 0, width: 3, height: pageHeight, color: accent });
       target.drawText('APPLYKIT', { x: sideX, y: pageHeight - 48, size: 10, font: bold, color: accent });
-    } else if (template === 'modern-bold') {
-      target.drawRectangle({ x: settings.margin, y: pageHeight - 30, width: contentWidth, height: 7, color: accent });
-    } else if (template === 'modern' || template === 'modern-clean') {
-      target.drawRectangle({ x: settings.margin, y: pageHeight - 38, width: contentWidth, height: template === 'modern' ? 4 : 2, color: accent });
+    } else if (definition.layout === 'bold' || definition.layout === 'editorial') {
+      target.drawRectangle({ x: settings.margin, y: pageHeight - 30, width: contentWidth, height: definition.layout === 'editorial' ? 4 : 7, color: accent });
+    } else if (definition.layout !== 'compact') {
+      target.drawRectangle({ x: settings.margin, y: pageHeight - 38, width: contentWidth, height: definition.layout === 'executive' ? 2 : 3, color: accent });
     }
   }
   function addPage() {
@@ -124,13 +140,13 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
     if (column === 'main') y -= template === 'compact' ? 2 : 5;
     else sideY -= 8;
     writeLine(section.title, sectionSize, true, muted, 5, column);
-    writeParagraph(section.text, bodySize, template === 'modern-clean' ? 7 : 5, column);
+    writeParagraph(section.text, bodySize, definition.layout === 'minimal' ? 7 : 5, column);
   }
 
   if (mode === 'cv') {
     const data = getCvDocumentData(profile);
     writeLine(data.name, settings.nameSize, true, ink, 8);
-    if (template === 'modern-bold' || template === 'modern-sidebar') {
+    if (definition.layout === 'bold' || settings.sidebar) {
       page.drawRectangle({ x: textX, y: y + 2, width: Math.min(100, contentWidth), height: 3, color: accent });
     }
     if (data.headline) writeLine(data.headline, settings.headlineSize, false, muted, 7);
@@ -159,7 +175,7 @@ export async function createProfilePdf(profile: Profile, mode: 'cv' | 'cover-let
         y -= template === 'compact' ? 2 : 5;
         writeLine(line, settings.sectionSize, true, muted, 5);
       } else {
-        writeParagraph(line, 11, template === 'modern-clean' ? 7 : 5);
+        writeParagraph(line, 11, definition.layout === 'minimal' ? 7 : 5);
       }
     });
   }

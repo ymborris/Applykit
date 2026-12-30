@@ -104,7 +104,7 @@ export function DocumentConversionTool({ mode }: { mode: DocumentConversionMode 
       <ConversionNav active={href} />
       <div className="grid-2">
         <section className="card">
-          <div className="card-heading-row"><div><span className="eyebrow">LOCAL CONVERSION</span><h2>{options.title}</h2></div><Icon name={mode === 'image-word' ? 'image' : mode === 'word-pdf' ? 'pdf' : 'word'} className="card-heading-icon" /></div>
+          <div className="card-heading-row"><div><span className="eyebrow">LOCAL CONVERSION</span><h2>{options.title}</h2></div><Icon name={mode === 'word-pdf' ? 'pdf' : mode === 'image-word' ? 'word' : 'image'} className="card-heading-icon" /></div>
           <p className="small">{options.description} Your source file stays in this browser.</p>
           <label className="upload-zone">
             <Icon name="upload" />

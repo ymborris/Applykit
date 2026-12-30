@@ -5,5 +5,5 @@ import { ToolShell } from '@/components/tool-shell';
 export const metadata: Metadata = { title: 'PDF to Text' };
 
 export default function PdfTextPage() {
-  return <ToolShell eyebrow="PDF SUITE / PHASE 2" title="PDF to text" description="Extract selectable text from a PDF entirely in your browser."><PdfUtilityTool mode="text" /></ToolShell>;
+  return <ToolShell icon="text" eyebrow="PDF SUITE / PHASE 2" title="PDF to text" description="Extract selectable text from a PDF entirely in your browser."><PdfUtilityTool mode="text" /></ToolShell>;
 }

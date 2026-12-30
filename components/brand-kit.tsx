@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { downloadBlob, formatBytes } from '@/lib/image';
+import { PaidExportButton } from '@/components/paid-export-button';
 import {
   brandMarkSvg,
   brandToCss,
   createBrandKitZip,
+  createExpandedBrandKitZip,
   defaultBrandProfile,
   parseBrandProfile,
   validateBrandProfile,
@@ -109,6 +111,11 @@ export function BrandKit() {
         </div>
         <div className="brand-color-swatches" aria-label="Brand color palette"><span style={{ background: profile.primaryColor }}><small>Primary<br />{profile.primaryColor}</small></span><span style={{ background: profile.secondaryColor }}><small>Secondary<br />{profile.secondaryColor}</small></span></div>
         <div className="notice notice-primary" style={{ marginTop: 16 }}><strong>Complete local asset pack</strong><p className="small">The ZIP contains your original logo when supplied, an SVG brand mark, PNG and ICO favicons, an SVG favicon, color tokens, CSS, brand metadata, and usage notes. Use only assets you own or are licensed to use.</p></div>
+        <div className="divider" />
+        <h3>Expanded Seller Brand Kit</h3>
+        <p className="small">Preview the additional banner, social template, listing template, and guidelines PDF locally. The basic kit above remains free; the expanded pack requires one credit, Seller Pro, or an owner-created email-access grant.</p>
+        <ul className="file-list"><li><span>banners/brand-banner.svg</span><span>Editable banner</span></li><li><span>templates/</span><span>Social and listing templates</span></li><li><span>guidelines/brand-guidelines.pdf</span><span>Usage guidelines</span></li></ul>
+        <PaidExportButton tool="brand-kit-expanded" confirmBeforeCharge label="Download expanded Brand Kit" busyLabel="Authorizing expanded kit…" disabled={!profile.name.trim()} revision={JSON.stringify(profile)} getOutput={async () => ({ blob: await createExpandedBrandKitZip(profile, logo ? { name: logo.name, blob: logo } : undefined), filename: 'applykit-expanded-brand-kit.zip' })} />
       </section>
     </div>
   );

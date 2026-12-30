@@ -109,6 +109,44 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 .cv-document.template-classic .cv-document-header, .cv-document.template-compact .cv-document-header { border-top-width: 2px; }
 .cv-document.template-compact { font-size: 12px; line-height: 1.4; }
 .cv-document.template-compact .cv-document-section { margin-top: 15px; }
+/* Original ApplyKit template families share these layout and accent tokens. */
+.cv-document[data-cv-accent="blue"] .cv-document-header { border-top-color: #2f6fb2; }
+.cv-document[data-cv-accent="blue"] .cv-document-headline,
+.cv-document[data-cv-accent="blue"] .cv-document-section-title,
+.cv-document[data-cv-accent="blue"] .cv-document-side-mark { color: #2f6fb2; }
+.cv-document[data-cv-accent="green"] .cv-document-header { border-top-color: #21836c; }
+.cv-document[data-cv-accent="green"] .cv-document-headline,
+.cv-document[data-cv-accent="green"] .cv-document-section-title,
+.cv-document[data-cv-accent="green"] .cv-document-side-mark { color: #21836c; }
+.cv-document[data-cv-accent="navy"] .cv-document-header { border-top-color: #17233c; }
+.cv-document[data-cv-accent="navy"] .cv-document-headline,
+.cv-document[data-cv-accent="navy"] .cv-document-section-title,
+.cv-document[data-cv-accent="navy"] .cv-document-side-mark { color: #17233c; }
+.cv-document[data-cv-accent="orange"] .cv-document-header { border-top-color: #b86324; }
+.cv-document[data-cv-accent="orange"] .cv-document-headline,
+.cv-document[data-cv-accent="orange"] .cv-document-section-title,
+.cv-document[data-cv-accent="orange"] .cv-document-side-mark { color: #b86324; }
+.cv-document[data-cv-accent="gray"] .cv-document-header { border-top-color: #7b8494; }
+.cv-document[data-cv-accent="gray"] .cv-document-section-title { color: #687386; }
+.cv-document[data-cv-layout="bold"],
+.cv-document[data-cv-layout="editorial"] { font-family: Arial, sans-serif; }
+.cv-document[data-cv-layout="executive"] .cv-document-name,
+.cv-document[data-cv-layout="classic"] .cv-document-name { letter-spacing: -0.01em; }
+.cv-document[data-cv-layout="executive"] .cv-document-section-title { letter-spacing: 0.08em; }
+.cv-document[data-cv-layout="minimal"] { font-family: Arial, sans-serif; }
+.cv-document[data-cv-layout="minimal"] .cv-document-section-title { font-weight: 600; letter-spacing: 0.08em; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-header { margin-left: 30%; padding-left: 26px; border-top-width: 3px; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-layout { display: grid; grid-template-columns: 30% minmax(0, 1fr); padding: 0; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-sidebar { min-height: 100%; padding: 24px 20px 30px; background: #f3f5fb; border-right: 3px solid currentColor; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-sidebar .cv-document-contact { margin-top: 0; margin-bottom: 24px; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-sidebar .cv-document-section { margin-top: 20px; }
+.cv-document:not(.cv-document-mini)[data-cv-layout="sidebar"] .cv-document-main { padding: 26px 28px 34px; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-header { margin-left: 30%; padding: 10px 8px 8px 12px; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-layout { display: grid; grid-template-columns: 30% minmax(0, 1fr); padding: 0; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-sidebar { padding: 10px 8px 12px; border-right-width: 2px; background: #f3f5fb; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-sidebar .cv-document-contact { margin-bottom: 10px; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-sidebar .cv-document-section { margin-top: 9px; }
+.cv-document-mini[data-cv-layout="sidebar"] .cv-document-main { padding: 10px 9px 12px; }
 .stat-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stat-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .credits-dashboard h3, .ai-health h3 { margin-top: 22px; font-size: 17px; }
@@ -165,7 +203,7 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 .brand-color-swatches small { color: inherit; font-size: 11px; line-height: 1.5; }
 .checkerboard { background-color: #fff; background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
 .rotation-controls .form-actions { margin-top: 8px; }
-.cv-template-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.cv-template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
 .cv-template-card { padding: 12px; border: 2px solid var(--line); border-radius: 12px; background: white; text-align: left; cursor: pointer; }
 .cv-template-card.active { border-color: var(--primary); background: var(--primary-soft); }
 .cv-template-card strong { display: block; margin-bottom: 5px; }

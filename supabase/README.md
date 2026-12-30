@@ -34,8 +34,17 @@ Applied to ApplyKit only:
 Local pending, not applied remotely in the current work session:
 
 - `20261228000007_ai_suggestions_admin.sql` — optional AI provider health events and manual Netlify budget fields for the admin dashboard. Apply to ApplyKit only after separate remote-migration approval. See `docs/AI_SETUP.md`.
+- `20261228000008_monetization_v2.sql` — scoped paid-export authorization and the zero-price mock catalog.
+- `20261228000009_niche_launch_reports.sql` — niche launch-report, planner, board, and export schema.
+- `20261228000010_paypal_sandbox_first.sql` — exactly four PayPal sandbox one-time products: `credits_single` ($2.99), `credits_starter` ($4.99), `credits_creator` ($14.99), and `job_search_pass_30d` ($7.99 for 30 days, no auto-renew). PDF/Image Plus and Seller Pro remain inactive anchors. Live checkout remains locked until a separate approved-by identity and live opt-in are configured.
+- `20261228000011_live_payments_and_document_credits.sql` — separate 1-credit CV and cover-letter downloads, read-only quotes, atomic two-document bundle reservations (2 credits without a Pass, 0 extra with an active in-scope Pass), completion/release compensation, and exact owner-gated live catalog approval. It is local and unapplied remotely.
+- `20261228000012_admin_operations_and_v2.sql` — confirmed-owner payment/credit/monitoring controls, live-catalog toggles, email-access grant create/revoke/reactivate RPCs, explicit v2 tool/pass scopes, the inactive Student Pass anchor, Niche read-only quotes with atomic confirmed unlocks, and removal of the legacy broad admin catalog-write policy. It is local and unapplied remotely.
+- `20261228000013_students_translate_provider.sql` — private Student/Seller records, the five-per-hour Translate source preview, content-bound Translate batch claims, and owner-gated provider cost/budget/usage controls. Provider outputs and full Translate remain fail-closed until their measured-cost/layout approvals. It is local and unapplied remotely.
+- `20261228000014_translate_text_and_pass_caps.sql` — local Translate & Text draft with Unicode character blocks, pass-cap usage and credit fallback, reservation source/revision bindings, provider-job compensation, glossary validation, and legacy preview-function upgrade handling. It has not been applied remotely; apply only after the canonical addendum, a real data-safety backup, and separate founder authorization.
 
-The current ApplyKit project has the founder email configured privately. It still has zero auth users and zero admin rows until the founder completes real email/password registration and confirmation.
+Apply these only to ApplyKit, in filename order, after separate remote-migration approval. No remote migration was performed for the sandbox-first catalog or any later document-credit/admin-operations changes.
+
+The current ApplyKit project has the founder email configured privately. Check the current auth-user and admin counts before bootstrap; do not assume they are zero or replace an existing owner. The founder trigger only assigns the owner role when no owner exists.
 
 The migration files are in `migrations/`. Do not run them against MarketLift or any other project.
 
@@ -56,7 +65,7 @@ Email confirmation remains enabled. Hosted Supabase projects have a best-effort 
 
 Signed-in visitors can read their own profile, purchase history, entitlements, and credit balance through ApplyKit RLS; `/billing` also reads their subscriptions. The account overview is read-only; `/billing` provides provider-aware purchase management and receipt actions.
 
-The payment migration adds zero-price `sandbox_photo_credit`, `sandbox_credits_4`, and 30-day `sandbox_job_search_pass` test products. Sandbox checkout, completion, pending cancellation, refund compensation, and subscription cancellation use server-side RPCs with stable idempotency keys. Sandbox mode does not renew subscriptions, collect card data, submit KYC, or make real charges. The additive provider migration does not seed paid products or prices; migration `000006` subsequently adds inactive pricing anchors only and does not enable a paid catalog.
+The mock sandbox catalog contains zero-price `sandbox_photo_credit`, `sandbox_credits_starter`, `sandbox_credits_creator`, and 30-day `sandbox_job_search_pass` test products; the retired `sandbox_credits_4` row is deactivated. Sandbox checkout, completion, pending cancellation, refund compensation, and subscription cancellation use server-side RPCs with stable idempotency keys. Sandbox mode does not renew subscriptions, collect card data, submit KYC, or make real charges. Migrations `000005` and `000006` add provider references and inactive pricing anchors only; local migration `000010` subsequently defines the separate four-product PayPal sandbox-first catalog, while `000011` keeps live approval owner-gated.
 
 Payment API routes require a server-only Supabase secret/key in `APPLYKIT_SERVICE_ROLE_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; the current local `.env.local` contains only the publishable browser configuration. Never put that server value in a `NEXT_PUBLIC_*` variable or commit it. The generic webhook verifies raw-body HMAC for sandbox events only and stores safe metadata, not the raw payload. PayPal uses `/api/payments/paypal/webhook` with PayPal-native signature verification and mode-specific webhook IDs.
 
@@ -68,7 +77,7 @@ The founder email is stored only in the private `public.app_settings` table in t
 
 1. Open `/admin`, enter the founder email, choose your own password, and select **Create account**.
 2. Confirm the email. The trigger checks the real auth user's confirmed email against the private setting and assigns that user's UUID the `owner` role in `public.admins` if no owner exists.
-3. Return to `/admin` and sign in with the same email and password. The owner can manage roles, read admin catalog records, and enter hosting snapshots.
+3. Return to `/admin` and sign in with the same email and password. The owner can manage roles, read admin catalog records, enter hosting snapshots, use the owner-only payment/catalog controls, and create or revoke email-access grants. Catalog writes must use the confirmed-owner RPCs; the legacy broad admin write policy is removed by migration `000012`.
 
 Visitors using any other email receive ordinary accounts and cannot claim owner access. If an owner already exists, the trigger does not replace it.
 

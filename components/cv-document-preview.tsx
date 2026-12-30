@@ -1,7 +1,7 @@
 import type { CvDocumentData, CvSection } from '@/lib/cv-document';
 import { getCvDocumentData } from '@/lib/cv-document';
 import type { Profile } from '@/lib/profile';
-import type { CvTemplate } from '@/lib/cv-templates';
+import { getCvTemplateDefinition, type CvTemplate } from '@/lib/cv-templates';
 
 function Section({ section }: { section: CvSection }) {
   return <span className={`cv-document-section cv-document-section-${section.id}`}>
@@ -21,12 +21,13 @@ function Contact({ data }: { data: CvDocumentData }) {
  */
 export function CvDocumentPreview({ profile, template, mini = false }: { profile: Profile; template: CvTemplate; mini?: boolean }) {
   const data = getCvDocumentData(profile);
-  const sidebar = template === 'modern-sidebar';
+  const definition = getCvTemplateDefinition(template);
+  const sidebar = definition.layout === 'sidebar';
   const sideSections = sidebar ? data.sections.filter((section) => section.id === 'skills' || section.id === 'education') : [];
   const mainSections = sidebar ? data.sections.filter((section) => !sideSections.includes(section)) : data.sections;
-  const classes = `cv-document template-${template} ${mini ? 'cv-document-mini' : ''}`;
+  const classes = `cv-document template-${template} cv-layout-${definition.layout} ${mini ? 'cv-document-mini' : ''}`;
 
-  return <span className={classes} data-cv-template={template} aria-label={mini ? undefined : 'CV document preview'} aria-hidden={mini ? true : undefined}>
+  return <span className={classes} data-cv-template={template} data-cv-layout={definition.layout} data-cv-accent={definition.accent} aria-label={mini ? undefined : 'CV document preview'} aria-hidden={mini ? true : undefined}>
     <span className="cv-document-header">
       <span className="cv-document-name">{data.name}</span>
       {data.headline ? <span className="cv-document-headline">{data.headline}</span> : null}

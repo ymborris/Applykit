@@ -87,6 +87,8 @@ describe('payment provider framework', () => {
     const createInit = fetchMock.mock.calls[1][1] as RequestInit;
     const body = JSON.parse(createInit.body as string) as { intent: string; purchase_units: Array<{ amount: { currency_code: string; value: string } }> };
     expect(body.intent).toBe('CAPTURE');
+    expect(body).not.toHaveProperty('subscription');
+    expect(body).not.toHaveProperty('billing_cycle');
     expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
   });
   it('rejects a PayPal order response with a different amount', async () => {
@@ -130,7 +132,7 @@ describe('payment provider framework', () => {
     expect(auth.headers).toMatchObject({ Authorization: `Basic ${Buffer.from('live-client:live-secret').toString('base64')}` });
   });
 
-  it('does not fall back to sandbox credentials when live credentials are missing', () => {
+  it('does not fall back to generic or sandbox credentials when live credentials are missing', () => {
     expect(() => getPaymentProvider({
       NODE_ENV: 'production',
       PAYMENT_PROVIDER: 'paypal',
@@ -139,6 +141,17 @@ describe('payment provider framework', () => {
       ALLOW_LIVE_PAYMENTS: 'true',
       PAYPAL_CLIENT_ID: 'sandbox-client',
       PAYPAL_CLIENT_SECRET: 'sandbox-secret',
+      PAYPAL_SANDBOX_CLIENT_ID: 'sandbox-client',
+      PAYPAL_SANDBOX_CLIENT_SECRET: 'sandbox-secret',
+    })).toThrow('Live PayPal is not fully configured');
+    expect(() => getPaymentProvider({
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'paypal',
+      PAYPAL_MODE: 'live',
+      PAYPAL_TRANSPORT: 'rest',
+      ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_CLIENT_ID: 'generic-client',
+      PAYPAL_CLIENT_SECRET: 'generic-secret',
     })).toThrow('Live PayPal is not fully configured');
   });
 

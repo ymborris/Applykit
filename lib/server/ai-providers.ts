@@ -9,10 +9,19 @@ export type AiProviderEvent = {
   metadata?: Record<string, string | number | boolean>;
 };
 
+export type AiUsage = {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  /** Null when the provider did not return a usable monetary cost. */
+  costUsd?: number | null;
+};
+
 export type AiProviderResult = {
   text: string;
   provider: AiProviderName;
   fallback: boolean;
+  usage?: AiUsage;
 };
 
 export class AiUnavailableError extends Error {
@@ -217,22 +226,26 @@ async function callProvider(
   prompt: string,
   fetchImpl: FetchImplementation,
   timeoutMs: number,
-): Promise<string> {
+  options: { maxTokens?: number; temperature?: number; clean?: boolean } = {},
+): Promise<{ text: string; usage: AiUsage }> {
   const url = provider === 'gemini'
     ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
     : provider === 'openai'
       ? 'https://api.openai.com/v1/chat/completions'
       : 'https://api.x.ai/v1/chat/completions';
+  const maxTokens = options.maxTokens ?? 1200;
+  if (!Number.isInteger(maxTokens) || maxTokens < 100 || maxTokens > 8000) throw new ProviderFailure('Invalid provider output-token limit.');
+  const temperature = options.temperature ?? 0.4;
   const body = provider === 'gemini'
     ? {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 1200 },
+        generationConfig: { temperature, maxOutputTokens: maxTokens },
       }
     : {
         model,
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.4,
-        max_tokens: 1200,
+        temperature,
+        max_tokens: maxTokens,
       };
   const responseBody = await requestProvider(provider, config, url, {
     method: 'POST',
@@ -240,7 +253,23 @@ async function callProvider(
     body: JSON.stringify(body),
   }, fetchImpl, timeoutMs);
   try {
-    return cleanAiSuggestion(responseText(provider, responseBody));
+    const root = asRecord(responseBody);
+    const rawUsage = asRecord(provider === 'gemini' ? root?.usageMetadata : root?.usage);
+    const numberField = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+    const text = responseText(provider, responseBody);
+    const cleaned = options.clean === false
+      ? text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
+      : cleanAiSuggestion(text);
+    if (!cleaned) throw new Error('empty provider response');
+    return {
+      text: cleaned,
+      usage: {
+        promptTokens: numberField(rawUsage?.promptTokenCount ?? rawUsage?.prompt_tokens),
+        completionTokens: numberField(rawUsage?.candidatesTokenCount ?? rawUsage?.completion_tokens),
+        totalTokens: numberField(rawUsage?.totalTokenCount ?? rawUsage?.total_tokens),
+        costUsd: null,
+      },
+    };
   } catch {
     throw new ProviderFailure('Provider returned an unreadable or empty response.');
   }
@@ -259,13 +288,16 @@ async function emit(onEvent: ((event: AiProviderEvent) => void | Promise<void>) 
  * Try configured providers in order, recording only safe error/quota metadata.
  * No prompt, profile, uploaded document, API key, or provider response is logged.
  */
-export async function generateAiSuggestion(
-  request: AiRequest,
+async function generatePrompt(
+  prompt: string,
   options: {
     env?: Environment;
     fetchImpl?: FetchImplementation;
     onEvent?: (event: AiProviderEvent) => void | Promise<void>;
     timeoutMs?: number;
+    maxTokens?: number;
+    temperature?: number;
+    clean?: boolean;
   } = {},
 ): Promise<AiProviderResult> {
   const env = options.env ?? process.env;
@@ -273,7 +305,6 @@ export async function generateAiSuggestion(
   const timeoutMs = options.timeoutMs ?? 20_000;
   const autoFallback = env.AI_AUTO_FALLBACK?.trim().toLowerCase() !== 'false' && env.AI_AUTO_FALLBACK?.trim() !== '0';
   const order = providerOrder(env);
-  const prompt = buildAiPrompt(request);
   const failed: AiProviderName[] = [];
   let configured = 0;
 
@@ -283,7 +314,11 @@ export async function generateAiSuggestion(
     configured += 1;
     try {
       const model = await resolveProviderModel(provider, config, fetchImpl, timeoutMs);
-      const text = await callProvider(provider, config, model, prompt, fetchImpl, timeoutMs);
+      const result = await callProvider(provider, config, model, prompt, fetchImpl, timeoutMs, {
+        maxTokens: options.maxTokens,
+        temperature: options.temperature,
+        clean: options.clean,
+      });
       if (failed.length) {
         await emit(options.onEvent, {
           provider,
@@ -292,7 +327,7 @@ export async function generateAiSuggestion(
           metadata: { attempted: failed.join(',') },
         });
       }
-      return { text, provider, fallback: failed.length > 0 };
+      return { text: result.text, provider, fallback: failed.length > 0, usage: result.usage };
     } catch (caught) {
       const failure = caught instanceof ProviderFailure
         ? caught
@@ -317,4 +352,37 @@ export async function generateAiSuggestion(
     throw new AiUnavailableError('No AI provider is configured.');
   }
   throw new AiUnavailableError('All configured AI providers are unavailable.');
+}
+
+/** Existing CV/cover-letter suggestion API with the same provider safeguards. */
+export async function generateAiSuggestion(
+  request: AiRequest,
+  options: {
+    env?: Environment;
+    fetchImpl?: FetchImplementation;
+    onEvent?: (event: AiProviderEvent) => void | Promise<void>;
+    timeoutMs?: number;
+  } = {},
+): Promise<AiProviderResult> {
+  return generatePrompt(buildAiPrompt(request), { ...options, clean: true, maxTokens: 1200 });
+}
+
+/**
+ * Raw-text provider entry point for explicitly gated paid workflows. Prompt and
+ * source text are never logged; callers must enforce activation, reservation,
+ * input limits, and budget before invoking this function.
+ */
+export async function generateAiText(
+  prompt: string,
+  options: {
+    env?: Environment;
+    fetchImpl?: FetchImplementation;
+    onEvent?: (event: AiProviderEvent) => void | Promise<void>;
+    timeoutMs?: number;
+    maxTokens?: number;
+    temperature?: number;
+  } = {},
+): Promise<AiProviderResult> {
+  if (!prompt.trim()) throw new AiUnavailableError('A provider prompt is required.');
+  return generatePrompt(prompt, { ...options, clean: false });
 }

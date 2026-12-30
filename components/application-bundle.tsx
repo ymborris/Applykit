@@ -2,93 +2,88 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CvDocumentPreview } from '@/components/cv-document-preview';
+import { PaidExportButton } from '@/components/paid-export-button';
 import { createApplicationBundle } from '@/lib/application-bundle';
-import { downloadBlob } from '@/lib/image';
-import { emptyProfile, type Profile } from '@/lib/profile';
+import { isCvTemplate, modernCvTemplates, type CvTemplate } from '@/lib/cv-templates';
+import { profileHasContent } from '@/lib/cv-document';
+import { emptyProfile, profileToText, type Profile } from '@/lib/profile';
 
 const storageKey = 'applykit-profile-v1';
+const templateKey = 'applykit-cv-template-v1';
 
 export function ApplicationBundle() {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
-  const [photos, setPhotos] = useState<File[]>([]);
-  const [included, setIncluded] = useState<boolean[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [template, setTemplate] = useState<CvTemplate>('modern');
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) setProfile({ ...emptyProfile, ...JSON.parse(saved) });
+      const savedTemplate = window.localStorage.getItem(templateKey);
+      if (isCvTemplate(savedTemplate)) setTemplate(savedTemplate);
     } catch {
-      setError('The saved profile could not be read. You can still create a bundle and review it before downloading.');
+      setError('The saved profile could not be read. You can still open the document editors.');
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
-  function choosePhotos(files: FileList | null) {
-    const next = Array.from(files ?? []);
-    if (next.some((file) => !file.type.startsWith('image/'))) {
-      setError('Choose image files only for the photo section.');
-      return;
-    }
-    if (next.length > 12) {
-      setError('Choose up to 12 photos for one bundle.');
-      return;
-    }
-    setPhotos(next);
-    setIncluded(next.map(() => false));
-    setError('');
-    setNotice('');
-  }
+  const hasContent = profileHasContent(profile);
+  const filenameName = profile.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'applykit';
 
-  async function generate() {
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const selected = photos.filter((_, index) => included[index]).map((file) => ({ name: file.name, blob: file }));
-      const blob = await createApplicationBundle(profile, selected);
-      downloadBlob(blob, 'applykit-application-bundle.zip');
-      setNotice(`Application bundle created with ${selected.length} selected photo${selected.length === 1 ? '' : 's'}.`);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The application bundle could not be created.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  return <div className="grid-2 application-bundle-grid">
+    <section className="card">
+      <span className="eyebrow">TWO DOCUMENTS · ONE ZIP</span>
+      <h2>Download your application bundle</h2>
+      <p className="small">The ZIP contains exactly <strong>cv.pdf</strong> and <strong>cover-letter.pdf</strong>. It does not add photos, a README, or a free third document.</p>
+      <div className="notice notice-primary">
+        <strong>2 credits total without a Pass · 0 extra with a Job-Search Pass</strong>
+        <p className="small">Without coverage, the charge is 1 credit for the CV + 1 credit for the cover letter, with no bundle discount. A Job-Search Pass or owner-created email access can cover each document; any uncovered document costs 1 credit.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="bundle-cv-template">CV style in the ZIP</label>
+        <select id="bundle-cv-template" value={template} onChange={(event) => setTemplate(event.target.value as CvTemplate)}>
+          {modernCvTemplates.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+          <option value="classic">Classic (legacy)</option>
+          <option value="compact">Compact (legacy)</option>
+        </select>
+        <small>Change the CV style here or in the CV editor. The cover letter uses the classic layout.</small>
+      </div>
+      <div className="inline-actions">
+        <Link className="button button-secondary button-small" href="/cv-maker">Edit CV</Link>
+        <Link className="button button-secondary button-small" href="/cover-letter-maker">Edit cover letter</Link>
+      </div>
+      {!hasContent ? <div className="notice notice-warning">Add your details in either editor before creating the ZIP. Previews remain available while you work.</div> : null}
+      {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
+      <div className="form-actions">
+        <PaidExportButton
+          tool="application-bundle-export"
+          label="Download CV + cover-letter ZIP"
+          busyLabel="Authorizing both documents…"
+          confirmBeforeCharge
+          documentName="CV + cover-letter ZIP"
+          disabled={!loaded || !hasContent}
+          revision={JSON.stringify([profile, template])}
+          getOutput={async () => ({
+            blob: await createApplicationBundle(profile, template),
+            filename: `application-bundle-${filenameName}.zip`,
+          })}
+        />
+      </div>
+      <p className="small muted">The confirmation shows the document name, cost, current balance, and credits remaining afterward—or Pass coverage—before any PDF or ZIP is generated.</p>
+    </section>
 
-  return (
-    <div className="grid-2">
-      <section className="card">
-        <h2>1. Review your documents</h2>
-        <p className="small">The bundle uses the profile saved in this browser. Review both PDFs before downloading.</p>
-        <div className="inline-actions">
-          <Link className="button button-secondary button-small" href="/cv-maker">Edit CV profile</Link>
-          <Link className="button button-secondary button-small" href="/cover-letter-maker">Edit cover letter</Link>
-        </div>
-        <div className="divider" />
-        <h2>2. Select permitted photos</h2>
-        <p className="small">Photos are included only when you explicitly select them. They are not uploaded for processing.</p>
-        <label className="upload-zone">
-          <strong>{photos.length ? `${photos.length} photo${photos.length === 1 ? '' : 's'} selected` : 'Choose photos'}</strong>
-          <span>JPG, PNG, WebP, or another browser-supported image</span>
-          <input type="file" accept="image/*" multiple onChange={(event) => choosePhotos(event.target.files)} />
-        </label>
-        {photos.length ? <ul className="file-list">{photos.map((photo, index) => <li key={`${photo.name}-${index}`}><label className="checkbox-row"><input type="checkbox" checked={included[index]} onChange={(event) => setIncluded((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.checked : value))} /> Include {photo.name}</label><span className="small muted">{photo.type || 'image'}</span></li>)}</ul> : null}
-        {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
-        {notice ? <div className="notice notice-success" role="status">{notice}</div> : null}
-        <div className="form-actions">
-          <button className="button button-primary" type="button" onClick={generate} disabled={busy}>{busy ? 'Creating ZIP…' : 'Create application bundle'}</button>
-        </div>
-      </section>
-      <section className="card">
-        <h2>What is included</h2>
-        <ul className="file-list">
-          <li><span>cv.pdf</span><span>Generated locally</span></li>
-          <li><span>cover-letter.pdf</span><span>Generated locally</span></li>
-          <li><span>photos/</span><span>Only your checked images</span></li>
-          <li><span>README.txt</span><span>Review and consent notes</span></li>
-        </ul>
-        <div className="notice notice-primary"><strong>Before you submit</strong><p className="small">Check that every document is complete and every photo meets the official requirements for its intended application. ApplyKit does not judge acceptance.</p></div>
-      </section>
-    </div>
-  );
+    <section className="card preview-card">
+      <span className="eyebrow">FREE READABLE PREVIEWS</span>
+      <h2>Review before you pay</h2>
+      <p className="small">Guests can review both documents here or in their editors, but must sign up before downloading.</p>
+      <h3>CV preview</h3>
+      <div className="document-preview cv-preview"><CvDocumentPreview profile={profile} template={template} /></div>
+      <h3>Cover-letter preview</h3>
+      <div className="document-preview conversion-preview">{hasContent ? profileToText(profile, 'cover-letter') : 'Start entering your details to see the cover-letter preview.'}</div>
+    </section>
+  </div>;
 }

@@ -92,6 +92,7 @@ async function encodeListing(source: ImageBitmap | HTMLImageElement, options: Li
 export async function createListingImages(files: File[], options: ListingOptions): Promise<ListingImage[]> {
   if (typeof window === 'undefined') throw new Error('Listing image processing is only available in the browser.');
   if (!files.length) throw new Error('Choose at least one product image.');
+  if (files.length > 20) throw new Error('Choose up to 20 product images at a time.');
   validateListingOptions(options);
   const results: ListingImage[] = [];
   for (let index = 0; index < files.length; index += 1) {
@@ -115,9 +116,11 @@ export async function createListingImages(files: File[], options: ListingOptions
   return results;
 }
 
-/** Build a ZIP with exact-size images and a reviewable manifest. */
-export async function createListingPack(files: File[], options: ListingOptions): Promise<Blob> {
-  const images = await createListingImages(files, options);
+/** Build a ZIP from already-generated images, preserving their real count. */
+export async function createListingPackFromImages(images: ListingImage[], options: ListingOptions): Promise<Blob> {
+  if (!images.length) throw new Error('Choose at least one product image.');
+  if (images.length > 20) throw new Error('A Seller Studio pack can contain up to 20 images.');
+  validateListingOptions(options);
   const zip = new JSZip();
   const folder = zip.folder('images');
   images.forEach((image) => folder?.file(image.name, image.blob));
@@ -136,6 +139,12 @@ export async function createListingPack(files: File[], options: ListingOptions):
     'No background-removal model, stock media, or AI title generator was used.',
   ].join('\n'));
   return zip.generateAsync({ type: 'blob' });
+}
+
+/** Build a ZIP with exact-size images and a reviewable manifest. */
+export async function createListingPack(files: File[], options: ListingOptions): Promise<Blob> {
+  const images = await createListingImages(files, options);
+  return createListingPackFromImages(images, options);
 }
 
 export type MockupOptions = {

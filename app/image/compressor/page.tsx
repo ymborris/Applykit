@@ -6,5 +6,5 @@ import { ToolShell } from '@/components/tool-shell';
 export const metadata: Metadata = { title: 'Image Compressor' };
 
 export default function ImageCompressorPage() {
-  return <ToolShell eyebrow="IMAGE SUITE" title="Compress an image" description="Reduce JPEG size with quality and optional target-size controls, locally on your device."><ImageToolNav active="/image/compressor" /><ImageTool mode="compress" /></ToolShell>;
+  return <ToolShell icon="image" eyebrow="IMAGE SUITE" title="Compress an image" description="Reduce JPEG size with quality and optional target-size controls, locally on your device."><ImageToolNav active="/image/compressor" /><ImageTool mode="compress" /></ToolShell>;
 }

@@ -18,8 +18,8 @@ describe('local profile PDF export', () => {
     expect(blob.type).toBe('application/pdf');
   });
 
-  it('provides four modern PDF layouts with Unicode text', async () => {
-    expect(modernCvTemplates).toHaveLength(4);
+  it('provides at least ten original PDF layouts with Unicode text', async () => {
+    expect(modernCvTemplates.length).toBeGreaterThanOrEqual(10);
     for (const template of modernCvTemplates) {
       const blob = await createProfilePdf({ ...emptyProfile, fullName: 'Zoë — Douala', summary: 'Café profile' }, 'cv', { template: template.id });
       const document = await PDFDocument.load(await blob.arrayBuffer());

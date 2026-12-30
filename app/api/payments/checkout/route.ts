@@ -3,6 +3,8 @@ import { ApiError, apiErrorResponse } from '@/lib/api-error';
 import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import { getSiteOrigin } from '@/lib/server/payment-workflow';
+import { assertPlatformPaymentControls } from '@/lib/server/payment-controls';
+import { isPayPalOrderProduct } from '@/src/lib/pricing';
 
 const purchaseSelection = 'id,user_id,sku,amount,currency,status,provider,checkout_session_id,provider_reference_id,checkout_url';
 
@@ -19,6 +21,9 @@ export async function POST(request: Request) {
 
     const supabase = getServerSupabase();
     const paidCatalog = runtime.transport === 'rest';
+    if (paidCatalog && !isPayPalOrderProduct(sku)) {
+      throw new ApiError('This product is not in the approved PayPal catalog.', 409);
+    }
     const idempotencyKey = `checkout:${runtime.recordProvider}:${user.id}:${sku}:${clientKey}`;
     const { data: existing, error: existingError } = await supabase
       .from('purchases')
@@ -35,7 +40,7 @@ export async function POST(request: Request) {
       // purchases remain recoverable if a catalog item is later deactivated.
       const { data: product, error: productError } = await supabase
         .from('credit_products')
-        .select('sku,name,price,currency,is_sandbox,catalog_status,approved_at,approved_by')
+        .select('sku,name,price,currency,is_sandbox,product_type,catalog_status,approved_at,approved_by')
         .eq('sku', sku)
         .eq('active', true)
         .eq('is_sandbox', !paidCatalog)
@@ -50,9 +55,15 @@ export async function POST(request: Request) {
       if (paidCatalog && (!Number.isFinite(catalogAmount) || catalogAmount <= 0)) {
         throw new ApiError('PayPal products must have a positive server-side price.', 409);
       }
-      if (paidCatalog && (product.catalog_status !== 'approved' || !product.approved_at || !product.approved_by)) {
+      const missingApproval = product.catalog_status !== 'approved'
+        || !product.approved_at
+        || (runtime.mode === 'live' && !product.approved_by);
+      if (paidCatalog && missingApproval) {
         throw new ApiError('This paid product has not been approved for checkout.', 409);
       }
+      // Existing pending purchases remain recoverable below. This check applies
+      // only when a new front-end checkout is about to be created.
+      await assertPlatformPaymentControls(supabase, product.product_type === 'credits');
 
       const requestedPurchaseId = randomUUID();
       const { data: purchaseId, error: createError } = await supabase.rpc('create_provider_checkout', {

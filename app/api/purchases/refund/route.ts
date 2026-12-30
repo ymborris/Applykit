@@ -62,9 +62,12 @@ export async function POST(request: Request) {
     const result = await runtime.provider.refundCheckout({ captureId: refundReference });
     if (result.status === 'pending') return Response.json({ ok: false, status: 'pending' });
     if (result.status !== 'refunded') throw new ApiError('The provider refund was not completed.', 409);
-    if (runtime.transport !== 'mock' || runtime.recordProvider !== 'sandbox') {
-      // The provider has accepted the refund, but only the signed webhook may
-      // reverse the internal purchase and ledger state.
+    const localMockRefund = runtime.transport === 'mock'
+      && runtime.mode === 'sandbox'
+      && (runtime.recordProvider === 'sandbox' || runtime.recordProvider === 'paypal:sandbox');
+    if (!localMockRefund) {
+      // REST refunds are reversed only by the signed PayPal webhook. Both
+      // explicit mock sandbox record providers have a local test webhook path.
       return Response.json({ ok: false, status: 'pending', reconciliation: 'webhook_required' });
     }
     const eventId = providerEventId(runtime, purchaseId, 'refunded', result.captureId || refundReference);

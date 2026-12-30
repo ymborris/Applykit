@@ -4,11 +4,14 @@ import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import { isManualReconciliationError, purchaseRefundTerms, verifiedEventMetadata } from '@/lib/server/payment-workflow';
 
 const migration = readFileSync('supabase/migrations/20261228000006_pricing_ledger_fulfillment.sql', 'utf8');
+const monetizationMigration = readFileSync('supabase/migrations/20261228000008_monetization_v2.sql', 'utf8');
+const documentMigration = readFileSync('supabase/migrations/20261228000011_live_payments_and_document_credits.sql', 'utf8');
 const captureRoute = readFileSync('app/api/payments/paypal/capture/route.ts', 'utf8');
 const refundRoute = readFileSync('app/api/purchases/refund/route.ts', 'utf8');
 const cancelRoute = readFileSync('app/api/purchases/cancel/route.ts', 'utf8');
 const downloadRoute = readFileSync('app/api/downloads/route.ts', 'utf8');
 const paypalCaptureRoute = readFileSync('app/api/payments/paypal/capture/route.ts', 'utf8');
+const paidExportHook = readFileSync('lib/use-paid-export.ts', 'utf8');
 
 describe('verified fulfillment and order snapshots', () => {
   it('revokes the legacy trusted fulfillment path and requires event provenance', () => {
@@ -41,6 +44,10 @@ describe('verified fulfillment and order snapshots', () => {
     expect(paypalCaptureRoute).toContain('!record.checkout_session_id');
     expect(refundRoute).toContain('reconciliation: \'webhook_required\'');
     expect(refundRoute).toContain("rpc('fulfill_purchase_verified'");
+    expect(refundRoute).toContain("runtime.recordProvider === 'sandbox' || runtime.recordProvider === 'paypal:sandbox'");
+    expect(refundRoute).toContain('!localMockRefund');
+    expect(paypalCaptureRoute).toContain('if (record.provider_capture_id)');
+    expect(paypalCaptureRoute).toContain("captureStatus: 'RECORDED'");
   });
 
   it('builds verification metadata from the coherent payment runtime', () => {
@@ -100,13 +107,50 @@ describe('verified fulfillment and order snapshots', () => {
 });
 
 describe('download authorization', () => {
-  it('uses server-fixed credit costs and atomic reserve/complete/release RPCs', () => {
-    expect(downloadRoute).toContain('p_credit_cost: 1');
+  it('uses server-computed scoped costs and atomic reserve/complete/release RPCs', () => {
+    expect(downloadRoute).toContain("rpc('reserve_download_v2'");
+    expect(downloadRoute).toContain("rpc('quote_download_v2'");
+    expect(downloadRoute).toContain('p_page_count: databaseCount');
+    expect(downloadRoute).toContain('creditCostForOutput(tool, { unitCount, pageCount, wordCount, characterCount })');
+    expect(downloadRoute).not.toContain('p_credit_cost');
     expect(downloadRoute).not.toContain('p_delta');
-    expect(migration).toContain('create or replace function public.reserve_download');
+    expect(monetizationMigration).toContain('create or replace function public.reserve_download_v2');
+    expect(monetizationMigration).toContain("elsif p_page_count is not null then");
+    expect(monetizationMigration).toContain("status in ('reserved', 'consumed')");
+    expect(documentMigration).toContain('create or replace function public.reserve_download_v3');
+    expect(documentMigration).toContain('create or replace function public.quote_download_v2');
+    expect(downloadRoute).toContain("rpc('reserve_application_bundle_v2'");
+    expect(downloadRoute).toContain("rpc('quote_application_bundle_v2'");
+    expect(downloadRoute).toContain("rpc('complete_application_bundle'");
+    expect(downloadRoute).toContain("rpc('release_application_bundle'");
+    expect(documentMigration).toContain('create table if not exists public.application_bundle_reservations');
+    expect(documentMigration).toContain('rolls back the first child');
+    expect(documentMigration).not.toContain('v_first_free');
+    expect(documentMigration).not.toContain("hashtext('applykit:first-free')");
+    expect(documentMigration).toContain('approve_live_paypal_catalog');
+    expect(monetizationMigration).toContain('on conflict (slug) do nothing');
+    expect(monetizationMigration).not.toContain('pdf-ocr-visual');
+    expect(monetizationMigration).toContain('create or replace function public.reserve_download(');
+    expect(monetizationMigration).toContain('return public.reserve_download_v2(p_user_id, p_tool, p_spec_slug, p_idempotency_key, 1, null)');
+    // The applied 000006 function is intentionally left untouched. The later
+    // scoped replacement rejects legacy/unavailable tools before any charge.
+    expect(monetizationMigration).toContain("if p_tool = 'pdf-ocr-docx' then");
+    expect(migration).toContain('create or replace function public.reserve_download(');
+    expect(monetizationMigration).toContain('product_pass_type = any(coalesce(v_scope.allowed_pass_types');
     expect(migration).toContain('create or replace function public.complete_download');
     expect(migration).toContain('create or replace function public.release_download');
     expect(migration).toContain("'download_released:'");
     expect(migration).toContain('a consumed download cannot be released');
+    expect(downloadRoute).toContain("tool === 'application-bundle-export' && idempotencyKey.length > 180");
+    expect(downloadRoute).toContain('reservation && isProviderUnitKey(reservation.tool)');
+    expect(documentMigration).toContain('length(p_idempotency_key) > 180');
+    expect(documentMigration).toContain("pg_advisory_xact_lock(hashtext('applykit:download-v2'), hashtext(p_idempotency_key || ':cv-export'))");
+    expect(documentMigration).toContain("pg_advisory_xact_lock(hashtext('applykit:download-v2'), hashtext(p_idempotency_key || ':cover-letter-export'))");
+    expect(documentMigration).toContain('bundle child idempotency key belongs to a different export');
+    expect(documentMigration.indexOf('bundle child idempotency key belongs to a different export'))
+      .toBeGreaterThan(documentMigration.indexOf("p_idempotency_key || ':cover-letter-export'"));
+    expect(paidExportHook).toContain('current.authorization.bundleId');
+    expect(paidExportHook).toContain('Existing bundle document reservations reused without another charge.');
+    expect(paidExportHook).toContain('Cached report unlock reused without another charge.');
   });
 });

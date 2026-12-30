@@ -8,7 +8,7 @@ const tools = [
   { href: '/cv-maker', title: 'CV maker', text: 'Create a CV from your local profile.' },
   { href: '/cover-letter-maker', title: 'Cover letter', text: 'Write a letter for a specific role.' },
   { href: '/image-to-pdf', title: 'PDF tools', text: 'Create, merge, extract, OCR, protect, or sign PDFs.' },
-  { href: '/application-bundle', title: 'Application bundle', text: 'Package documents and selected photos locally.' },
+  { href: '/application-bundle', title: 'Application review', text: 'Review your CV and cover letter, then download them separately or as a two-document ZIP.' },
   { href: '/ats-checker', title: 'ATS keyword checker', text: 'Review CV and job-ad keyword overlap.' },
   { href: '/application-tracker', title: 'Application tracker', text: 'Manage a private local job pipeline.' },
   { href: '/seller/studio', title: 'Seller Studio', text: 'Create listing packs and user-owned mockups.' },
@@ -17,5 +17,5 @@ const tools = [
 ];
 
 export default function DashboardPage() {
-  return <ToolShell eyebrow="ACCOUNT" title="Dashboard" description="Your local tool shortcuts and account status."><div className="notice notice-primary"><strong>Local tools and cloud records are separate</strong><p className="small">The tracker and Brand Kit use this browser only. Cloud documents, purchases, and credit balances are not simulated; connect the approved Supabase data/RLS path before enabling cloud sync.</p></div><div className="grid-2" style={{ marginTop: 20 }}>{tools.map((tool) => <article className="card" key={tool.href}><h3>{tool.title}</h3><p>{tool.text}</p><Link href={tool.href}>Open tool →</Link></article>)}</div></ToolShell>;
+  return <ToolShell icon="dashboard" eyebrow="ACCOUNT" title="Dashboard" description="Your local tool shortcuts and account status."><div className="notice notice-primary"><strong>Local tools and cloud records are separate</strong><p className="small">The tracker and Brand Kit use this browser only. Cloud documents, purchases, and credit balances are not simulated; connect the approved Supabase data/RLS path before enabling cloud sync.</p></div><div className="grid-2" style={{ marginTop: 20 }}>{tools.map((tool) => <article className="card" key={tool.href}><h3>{tool.title}</h3><p>{tool.text}</p><Link href={tool.href}>Open tool →</Link></article>)}</div></ToolShell>;
 }

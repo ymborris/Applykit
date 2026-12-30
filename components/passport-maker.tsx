@@ -9,7 +9,9 @@ import {
   photoSpecCropEnabled,
   PHOTO_DISCLAIMER,
 } from '@/lib/photo-specs';
-import { downloadBlob, formatBytes } from '@/lib/image';
+import { formatBytes } from '@/lib/image';
+import { PaidExportButton } from '@/components/paid-export-button';
+import { createPassportDownloadPack } from '@/lib/passport-pack';
 import {
   processPhotoForSpec,
   type PhotoCropFraction,
@@ -139,12 +141,6 @@ export function PassportMaker() {
     }
   }
 
-  function save() {
-    if (!result || !selectedSpec) return;
-    const extension = result.blob.type === 'image/jpeg' ? 'jpg' : 'png';
-    downloadBlob(result.blob, `${selectedSpec.slug}-${result.width}x${result.height}.${extension}`);
-  }
-
   function pointerPosition(event: ReactPointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX, y: event.clientY, width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
@@ -239,9 +235,10 @@ export function PassportMaker() {
       </div>}
 
       {error ? <div className="notice notice-error photo-notice" role="alert">{error}</div> : null}
-      {result ? <div className="notice notice-success photo-result-meta"><strong>Ready to download</strong><p className="small">{result.width} × {result.height} px · {formatBytes(result.blob.size)} · {result.blob.type}</p><p className="small"><strong>Numeric output checks passed</strong></p><ul className="photo-check-list">{result.checks.map((check) => <li key={check}>{check}</li>)}</ul>{result.headHeightPercent !== undefined ? <p className="small">Estimated head height: {result.headHeightPercent.toFixed(1)}% · estimated eye line: {result.eyeLinePercentFromBottom?.toFixed(1)}% from bottom</p> : null}{result.warnings.map((warning) => <p className="small" key={warning}>{warning}</p>)}<p className="small">These are objective output checks, not a determination of official compliance.</p></div> : null}
+      {result ? <div className="notice notice-success photo-result-meta"><strong>Preview ready — full pack requires authorization</strong><p className="small">{result.width} × {result.height} px · {formatBytes(result.blob.size)} · {result.blob.type}</p><p className="small"><strong>Numeric output checks passed</strong></p><ul className="photo-check-list">{result.checks.map((check) => <li key={check}>{check}</li>)}</ul>{result.headHeightPercent !== undefined ? <p className="small">Estimated head height: {result.headHeightPercent.toFixed(1)}% · estimated eye line: {result.eyeLinePercentFromBottom?.toFixed(1)}% from bottom</p> : null}{result.warnings.map((warning) => <p className="small" key={warning}>{warning}</p>)}<p className="small">These are objective output checks, not a determination of official compliance.</p></div> : null}
       {notice ? <div className="notice notice-primary photo-notice">{notice}</div> : null}
-      {result ? <div className="form-actions"><button className="button button-primary" type="button" onClick={save}>Download photo</button><button className="button button-secondary" type="button" onClick={() => { setResult(null); setNotice(''); setError(''); }}>Adjust crop</button></div> : null}
+      {result && selectedSpec ? <div className="form-actions"><PaidExportButton tool="passport-full" confirmBeforeCharge specSlug={selectedSpec.slug} label="Download full passport pack" busyLabel="Authorizing passport pack…" revision={JSON.stringify([selectedSpec.slug, result.crop, result.width, result.height, file?.name])} getOutput={async () => ({ blob: await createPassportDownloadPack(result, selectedSpec), filename: `${selectedSpec.slug}-passport-pack.zip` })} /><button className="button button-secondary" type="button" onClick={() => { setResult(null); setNotice(''); setError(''); }}>Adjust crop</button></div> : null}
+      {result ? <p className="small muted preview-only-note">Preview only. The full pack contains the digital file, a verified-size print sheet, and a manifest. It costs 1 credit unless Job-Search Pass or an owner-created email-access grant covers it.</p> : null}
       <div className="notice notice-warning photo-disclaimer">{PHOTO_DISCLAIMER}</div>
       <p className="small muted">Software cannot verify colour space or compression ratio, or judge expression, glasses, shadows, clothing, recency, originality, and official acceptance. Review the complete official instructions yourself.</p>
     </section>

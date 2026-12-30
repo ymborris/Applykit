@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import {
   closeImageSource,
   imageHeight,
@@ -148,39 +147,4 @@ export async function cropVisualRegion(page: VisualPageAnalysis, region: VisualR
   } finally {
     closeImageSource(source);
   }
-}
-
-/**
- * Export only the regions explicitly selected by the user. The output is a ZIP
- * of cropped PNGs plus a manifest; it does not silently migrate every detected
- * element or upload the source document.
- */
-export async function createVisualMigrationPack(
-  pages: VisualPageAnalysis[],
-  regions: VisualRegion[],
-): Promise<Blob> {
-  const selected = regions.filter((region) => region.included && !region.duplicateOf);
-  if (!selected.length) throw new Error('Select at least one visual region to export.');
-  const zip = new JSZip();
-  const manifest: Array<Record<string, unknown>> = [];
-  for (const region of selected) {
-    const page = pages.find((candidate) => candidate.pageNumber === region.pageNumber);
-    if (!page) throw new Error(`Page ${region.pageNumber} is not available for export.`);
-    const blob = await cropVisualRegion(page, region);
-    const file = `page-${String(region.pageNumber).padStart(3, '0')}/${region.id}.png`;
-    zip.file(file, blob);
-    manifest.push({
-      file,
-      pageNumber: region.pageNumber,
-      kind: region.kind,
-      bbox: region.bbox,
-      note: 'Heuristic candidate; review the crop before reuse.',
-    });
-  }
-  zip.file('manifest.json', `${JSON.stringify({
-    format: 'ApplyKit visual region pack',
-    regions: manifest,
-    privacy: 'Only explicitly selected crops are included. No source document was uploaded.',
-  }, null, 2)}\n`);
-  return zip.generateAsync({ type: 'blob' });
 }

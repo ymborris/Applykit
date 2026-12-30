@@ -89,6 +89,24 @@ EMAIL_FROM=
 | `RESEND_API_KEY` | Real Resend delivery | Server-only Resend API key. |
 | `EMAIL_FROM` | Real Resend delivery | Verified sender, for example `ApplyKit <receipts@example.com>`. |
 
+## Sandbox-first PayPal Orders API
+
+The local sandbox-first catalog contains only `credits_single` ($2.99), `credits_starter` ($4.99), `credits_creator` ($14.99), and `job_search_pass_30d` ($7.99 for 30 days, no auto-renew). PDF/Image Plus and Seller Pro remain inactive anchors. For PayPal sandbox REST instead of the zero-price mock, set these together:
+
+```dotenv
+PAYMENT_PROVIDER=paypal
+PAYMENT_MODE=sandbox
+PAYPAL_MODE=sandbox
+PAYPAL_TRANSPORT=rest
+ALLOW_LIVE_PAYMENTS=false
+NEXT_PUBLIC_SITE_URL=https://applykit.ymlux.shop
+PAYPAL_SANDBOX_CLIENT_ID=
+PAYPAL_SANDBOX_CLIENT_SECRET=
+PAYPAL_SANDBOX_WEBHOOK_ID=
+```
+
+Use **sandbox** credentials for this mode; live keys must remain in the live-specific variables below. Configure the sandbox PayPal webhook at `https://<deployed-site>/api/payments/paypal/webhook`. Migrations `20261228000010_paypal_sandbox_first.sql` and `20261228000011_live_payments_and_document_credits.sql` are local until separately approved and applied to ApplyKit only.
+
 ## Live PayPal selection
 
 For an explicitly approved live launch, set all of these together:
@@ -105,7 +123,7 @@ PAYPAL_LIVE_WEBHOOK_ID=
 NEXT_PUBLIC_SITE_URL=https://applykit.ymlux.shop
 ```
 
-Netlify supplies `NODE_ENV=production`; do not add a separate `NODE_ENV` variable. Live mode also needs active, positive-price, non-sandbox products in ApplyKit’s `credit_products` table. Migration `20261228000006_pricing_ledger_fulfillment` adds inactive price anchors only; it does not activate a paid catalog or approve live payments. The code fails closed if live credentials, production mode, explicit opt-in, or a paid catalog entry is missing.
+Netlify supplies `NODE_ENV=production`; do not add a separate `NODE_ENV` variable. Live mode also needs active, positive-price, non-sandbox products in ApplyKit’s `credit_products` table and a confirmed owner recorded by `approve_live_paypal_catalog`, which validates the exact four catalog terms. Migration `20261228000006_pricing_ledger_fulfillment` adds inactive price anchors only; it does not activate a paid catalog or approve live payments. The code fails closed if live credentials, production mode, explicit opt-in, or a paid catalog entry is missing. Generic `PAYPAL_*` credentials are sandbox-only and are never used for live checkout; verify the dedicated live values in the Netlify UI without exposing them.
 
 ## Settings outside Netlify environment variables
 

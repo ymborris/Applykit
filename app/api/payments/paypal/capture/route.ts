@@ -37,6 +37,16 @@ export async function POST(request: Request) {
     if (!record.checkout_session_id || !orderId || orderId !== record.checkout_session_id) {
       throw new ApiError('The PayPal order does not match this purchase.', 409);
     }
+    if (record.provider_capture_id) {
+      // The first capture response may have been lost after PayPal captured the
+      // order. Never capture it a second time; wait for the signed webhook.
+      return Response.json({
+        ok: false,
+        status: 'pending',
+        reconciliation: 'webhook_required',
+        captureStatus: 'RECORDED',
+      });
+    }
 
     const capture = await runtime.provider.captureCheckout({ providerReference: orderId });
     if (capture.status === 'paid') assertCaptureAmount(capture, record);

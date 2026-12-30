@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { SupabaseAuth } from '@/components/supabase-auth';
+import { AdminOperations } from '@/components/admin-operations';
 import { Icon } from '@/components/icons';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 
@@ -61,7 +62,7 @@ const features = [
   { href: '/image/resize', label: 'Image Resize', note: 'Explicit pixel dimensions' },
   { href: '/image/compressor', label: 'Image Compressor', note: 'Quality and target size' },
   { href: '/background-remover', label: 'Background Remover', note: 'Local color removal & auto-crop' },
-  { href: '/application-bundle', label: 'Application Bundle', note: 'Local document ZIP' },
+  { href: '/application-bundle', label: 'Application Review', note: 'Local previews; separate downloads or two-document ZIP' },
   { href: '/ats-checker', label: 'ATS Checker', note: 'Local keyword review' },
   { href: '/application-tracker', label: 'Application Tracker', note: 'Browser-local job pipeline' },
   { href: '/pdf/ocr', label: 'PDF OCR', note: 'Local English OCR' },
@@ -282,22 +283,33 @@ export function AdminPanel() {
       {error ? <div className="notice notice-error" role="alert" style={{ marginBottom: 16 }}>{error}</div> : null}
       {notice ? <div className="notice notice-success" style={{ marginBottom: 16 }}>{notice}</div> : null}
 
+      <nav className="admin-section-nav" aria-label="Admin sections">
+        <a href="#owner-platform-controls">Payments &amp; credits</a>
+        <a href="#owner-catalog-controls">Catalog toggles</a>
+        <a href="#owner-email-access">Email access grants</a>
+        <a href="#credits-dashboard">Users &amp; Netlify monitoring</a>
+        <a href="#hosting-snapshots">Hosting snapshots</a>
+      </nav>
+      <AdminOperations client={client} session={session} isOwner={isOwner} onChanged={() => setRefreshKey((key) => key + 1)} />
+
       <section className="card">
         <h2>Platform features</h2>
         <p className="small">Owner/admin shortcuts to every implemented tool. Gated features are labeled rather than simulated.</p>
         <div className="grid-3">{features.map((feature) => <article className="card" key={feature.href} style={{ padding: 16 }}><h3 style={{ fontSize: 16 }}>{feature.label}</h3><p className="small">{feature.note}</p><Link href={feature.href}>Open →</Link></article>)}</div>
       </section>
 
-      <section className="card credits-dashboard">
+      <section className="card credits-dashboard" id="credits-dashboard">
         <div className="card-heading-row"><div><span className="eyebrow">TWO SEPARATE BALANCES</span><h2>Credits dashboard</h2></div><Icon name="credits" className="card-heading-icon" /></div>
         <p className="small">ApplyKit user credits and Netlify team deployment credits are different. Values below use ApplyKit RLS or your manual snapshots; a dash means unavailable, not zero.</p>
         <h3>ApplyKit user credit activity</h3>
-        <div className="stat-grid stat-grid-four">
+        <div className="stat-grid">
+          <div className="stat"><span>Registered profiles (users)</span><strong>{counts.profiles ?? '—'}</strong></div>
           <div className="stat"><span>Credit users</span><strong>{creditUsers ?? '—'}</strong></div>
           <div className="stat"><span>Current credits</span><strong>{totalCredits ?? '—'}</strong></div>
           <div className="stat"><span>Ledger entries</span><strong>{counts.ledger ?? '—'}</strong></div>
           <div className="stat"><span>Purchases / downloads</span><strong>{counts.purchases ?? '—'} / {counts.downloads ?? '—'}</strong></div>
         </div>
+        <p className="small muted">Registered profiles are the account rows created by ApplyKit’s auth trigger. Credit users are accounts with a credit-balance row; a dash means the owner could not read that value.</p>
         <h3>Manual Netlify team budget</h3>
         {latestBudget ? <>
           <div className="stat-grid stat-grid-four">
@@ -327,7 +339,7 @@ export function AdminPanel() {
         {specs.length ? <div className="table-wrap"><table><thead><tr><th>Slug</th><th>Country</th><th>Category</th><th>Status</th><th>Launch</th></tr></thead><tbody>{specs.map((spec) => <tr key={spec.slug}><td className="mono">{spec.slug}</td><td>{spec.country_code}</td><td>{spec.category_label}</td><td>{spec.verification_status}</td><td>{spec.launch_enabled ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div> : <div className="notice">No photo specification rows are seeded. Research remains in the build spec; no unverified preset is public.</div>}
       </section>
 
-      <section className="card">
+      <section className="card" id="hosting-snapshots">
         <h2>Hosting snapshots</h2>
         <p className="small">Enter actual Netlify Billing → Usage values manually. These are not Netlify API readings and must not be presented as per-site actuals.</p>
         <form onSubmit={saveSnapshot}>

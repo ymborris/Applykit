@@ -1,5 +1,7 @@
 import JSZip from 'jszip';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { closeImageSource, imageHeight, imageWidth, loadImageFile } from '@/lib/image';
+import { blobFromBytes } from '@/lib/blob';
 
 export type BrandProfile = {
   name: string;
@@ -270,6 +272,70 @@ export async function createBrandKitZip(profile: BrandProfile, logo?: BrandLogo)
     'The SVG mark is a generated starting asset. Replace it with your preferred final artwork if needed.',
     'Review colors, contact details, favicon rendering, and logo usage rights before publishing.',
     'All assets were packaged locally; no stock imagery or AI-generated listing content is included.',
+  ].join('\n'));
+  return zip.generateAsync({ type: 'blob' });
+}
+
+function expandedBrandSvg(profile: BrandProfile, kind: 'banner' | 'social' | 'listing'): string {
+  const width = kind === 'banner' ? 1200 : 1200;
+  const height = kind === 'banner' ? 630 : 1200;
+  const name = escapeXml(profile.name.trim() || 'Your brand');
+  const tagline = escapeXml(profile.tagline.trim() || 'Your tagline');
+  const website = escapeXml(profile.website.trim() || 'yourwebsite.example');
+  const title = kind === 'listing' ? 'LISTING TEMPLATE' : kind === 'social' ? 'SOCIAL TEMPLATE' : 'BRAND BANNER';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${name} ${title}"><rect width="${width}" height="${height}" fill="${profile.secondaryColor}"/><rect x="48" y="48" width="${width - 96}" height="${height - 96}" rx="28" fill="${profile.primaryColor}"/><text x="90" y="150" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#ffffff" letter-spacing="4">${title}</text><text x="90" y="${kind === 'banner' ? 300 : 420}" font-family="Arial, sans-serif" font-size="72" font-weight="700" fill="#ffffff">${name}</text><text x="90" y="${kind === 'banner' ? 370 : 490}" font-family="Arial, sans-serif" font-size="34" fill="#ffffff">${tagline}</text><text x="90" y="${height - 100}" font-family="Arial, sans-serif" font-size="28" fill="#ffffff">${website}</text></svg>`;
+}
+
+async function expandedBrandGuidelinesPdf(profile: BrandProfile): Promise<Blob> {
+  const document = await PDFDocument.create();
+  document.setTitle(`${profile.name || 'Brand'} — ApplyKit guidelines`);
+  const regular = await document.embedFont(StandardFonts.Helvetica);
+  const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const page = document.addPage([595, 842]);
+  const clean = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ' ');
+  const lines = [
+    ['BRAND GUIDELINES', bold, 24],
+    [profile.name || 'Your brand', bold, 18],
+    [profile.tagline || 'Your tagline', regular, 12],
+    ['', regular, 10],
+    [`Primary color: ${profile.primaryColor}`, regular, 11],
+    [`Secondary color: ${profile.secondaryColor}`, regular, 11],
+    [`Website: ${profile.website || 'Not provided'}`, regular, 11],
+    [`Contact: ${profile.email || 'Not provided'}`, regular, 11],
+    ['', regular, 10],
+    ['USAGE NOTES', bold, 15],
+    ['Use the supplied SVG assets as editable starting points. Review contrast,', regular, 11],
+    ['legibility, cropping, and platform requirements before publishing.', regular, 11],
+    ['Only use logos, imagery, and text you own or are licensed to use.', regular, 11],
+    ['The expanded pack contains banners, social/listing templates, and this guide.', regular, 11],
+    ['ApplyKit does not guarantee marketplace acceptance or trademark clearance.', regular, 11],
+  ] as const;
+  let y = 790;
+  for (const [text, font, size] of lines) {
+    page.drawText(clean(text), { x: 48, y, size, font, color: rgb(0.09, 0.14, 0.24) });
+    y -= size + 10;
+  }
+  page.drawRectangle({ x: 48, y: 90, width: 499, height: 8, color: rgb(0.36, 0.29, 0.86) });
+  return blobFromBytes(await document.save());
+}
+
+/** Basic kit remains free; this wrapper adds the paid Seller Studio assets. */
+export async function createExpandedBrandKitZip(profile: BrandProfile, logo?: BrandLogo): Promise<Blob> {
+  validateBrandProfile(profile);
+  const basic = await JSZip.loadAsync(await createBrandKitZip(profile, logo));
+  const zip = new JSZip();
+  for (const [name, file] of Object.entries(basic.files)) {
+    if (!file.dir) zip.file(name, await file.async('uint8array'));
+  }
+  zip.file('banners/brand-banner.svg', expandedBrandSvg(profile, 'banner'));
+  zip.file('templates/brand-social-template.svg', expandedBrandSvg(profile, 'social'));
+  zip.file('templates/listing-template.svg', expandedBrandSvg(profile, 'listing'));
+  zip.file('guidelines/brand-guidelines.pdf', await expandedBrandGuidelinesPdf(profile));
+  zip.file('EXPANDED_README.txt', [
+    'ApplyKit Expanded Brand Kit',
+    '',
+    'Includes the free basic Brand Kit plus editable banner, social, and listing templates and a guidelines PDF.',
+    'Templates are starting assets, not platform-compliance guarantees. Review all text and usage rights.',
   ].join('\n'));
   return zip.generateAsync({ type: 'blob' });
 }

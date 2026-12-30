@@ -33,7 +33,7 @@ export default async function PhotoSpecPage({ params }: PageProps) {
   const spec = specFor(specSlug);
   if (!spec) notFound();
   const editable = photoSpecCropEnabled(spec);
-  return <ToolShell eyebrow="OFFICIAL PHOTO REQUIREMENTS" title={spec.categoryLabel} description={`${spec.countryCode} · ${spec.documentChannel.replaceAll('_', ' ')}`}>
+  return <ToolShell icon="passport" eyebrow="OFFICIAL PHOTO REQUIREMENTS" title={spec.categoryLabel} description={`${spec.countryCode} · ${spec.documentChannel.replaceAll('_', ' ')}`}>
     <article className="card photo-spec-page">
       <div className="notice notice-primary"><strong>{spec.verificationStatus === 'conflict' ? 'Official-source record · conflict noted' : 'Verified official-source record'}</strong><p className="small">Source checked {spec.lastVerifiedDate}. {editable ? 'This verified record enables only the listed local operations.' : 'This reference page does not enable crop or export.'}</p></div>
       <div className="divider" />

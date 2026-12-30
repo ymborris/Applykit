@@ -6,5 +6,5 @@ import { ToolShell } from '@/components/tool-shell';
 export const metadata: Metadata = { title: 'Image Resize' };
 
 export default function ImageResizePage() {
-  return <ToolShell eyebrow="IMAGE SUITE" title="Resize & crop with explicit dimensions" description="Set exact pixel dimensions or keep the original aspect ratio. No upload is required."><ImageToolNav active="/image/resize" /><ImageTool mode="resize" /></ToolShell>;
+  return <ToolShell icon="image" eyebrow="IMAGE SUITE" title="Resize & crop with explicit dimensions" description="Set exact pixel dimensions or keep the original aspect ratio. No upload is required."><ImageToolNav active="/image/resize" /><ImageTool mode="resize" /></ToolShell>;
 }

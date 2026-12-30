@@ -14,17 +14,20 @@ import { inspectPdfScans } from '@/lib/pdf-processor';
 import { ocrResultToDocx, ocrResultToReviewedDocx } from '@/lib/ocr-export';
 import {
   analyzeVisualFile,
-  createVisualMigrationPack,
   type VisualPageAnalysis,
 } from '@/lib/visual-migration';
+import { creditCostForOutput } from '@/src/lib/monetization';
+import { VisualRegionPreviews } from '@/components/visual-region-previews';
 import type { VisualRegion } from '@/lib/ocr-layout';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 import {
   authorizeDownload,
   completeDownload,
   DownloadAuthorizationError,
+  quoteDownload,
   releaseDownload,
   type DownloadAuthorization,
+  type DownloadQuote,
 } from '@/lib/download-authorization';
 
 function isPdf(file: File) {
@@ -41,6 +44,7 @@ type PendingDocx = {
   name: string;
   idempotencyKey: string;
   authorization?: DownloadAuthorization;
+  quote?: DownloadQuote;
   downloadStarted: boolean;
   reviewed: boolean;
 };
@@ -206,6 +210,33 @@ export function PdfOcrTool() {
       return;
     }
 
+    if (!pending.authorization && !pending.quote) {
+      // The first click is a read-only quote. The local DOCX may be prepared for
+      // review, but no reservation, credit, or download occurs until the next
+      // click explicitly confirms the displayed charge or coverage.
+      setDocxBusy(true);
+      try {
+        const quote = await quoteDownload(session.access_token, {
+          tool: 'pdf-ocr-docx',
+          pageCount: result.pages.length,
+        });
+        const current = { ...pending, quote };
+        setPendingDocx(current);
+        setNotice(quote.authorizationType === 'entitlement'
+          ? 'Review the included access below. No credit has been charged.'
+          : `Review the ${quote.chargeCreditCost ?? quote.creditCost}-credit charge below. No credit has been charged.`);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'The DOCX quote could not be completed.');
+      } finally {
+        setDocxBusy(false);
+      }
+      return;
+    }
+    if (pending.quote && !pending.quote.sufficient) {
+      setError('This export needs credits or an active in-scope pass. Nothing was charged; your proofread text remains available.');
+      return;
+    }
+
     setDocxBusy(true);
     let current = pending;
     let released = false;
@@ -214,8 +245,11 @@ export function PdfOcrTool() {
         const authorization = await authorizeDownload(session.access_token, {
           tool: 'pdf-ocr-docx',
           idempotencyKey: current.idempotencyKey,
+          // recognizePdf recognizes every source page; never substitute a
+          // silent one-page default for a multi-page document.
+          pageCount: result.pages.length,
         });
-        current = { ...current, authorization };
+        current = { ...current, authorization, quote: undefined };
         setPendingDocx(current);
       }
       const authorization = current.authorization;
@@ -239,7 +273,12 @@ export function PdfOcrTool() {
       }
       setPendingDocx(released ? newPendingDocx(current.blob, current.name, current.reviewed) : current);
       if (caught instanceof DownloadAuthorizationError && caught.status === 402) {
-        setError('This export needs one credit or an active pass. Your proofread text is still available to download for free.');
+        if (!current.authorization) {
+          current = { ...current, quote: undefined };
+          setPendingDocx(current);
+        }
+        const credits = result ? creditCostForOutput('pdf-ocr-docx', { pageCount: result.pages.length }) : 0;
+        setError(`This export needs ${credits} credit${credits === 1 ? '' : 's'} or an active in-scope pass. Your proofread text is still available to download for free.`);
       } else if (current.downloadStarted) {
         setError('The download was started, but completion could not be confirmed. Retry the same export to confirm it without charging again.');
       } else {
@@ -281,26 +320,23 @@ export function PdfOcrTool() {
     setRegions((current) => current.map((region) => region.id === id ? { ...region, included: !region.included } : region));
   }
 
-  async function exportVisualPack() {
-    setError(''); setNotice('');
-    try {
-      const blob = await createVisualMigrationPack(analyses, regions);
-      downloadBlob(blob, file ? outputName(file, 'visual-regions.zip') : 'visual-regions.zip');
-      setNotice('Selected visual crops and manifest downloaded locally.');
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The visual region pack could not be created.');
-    }
-  }
-
   const hasText = result?.pages.some((page) => page.text.trim()) ?? false;
   const includedRegions = regions.filter((region) => region.included && !region.duplicateOf).length;
+  const ocrPageCount = result?.pages.length ?? 0;
+  const ocrCreditCost = ocrPageCount > 0
+    ? creditCostForOutput('pdf-ocr-docx', { pageCount: ocrPageCount })
+    : 0;
   const docxActionLabel = pendingDocx?.downloadStarted
     ? `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX download`
     : pendingDocx?.authorization
       ? `Retry paid ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX export`
-      : editBusy
-        ? 'Releasing reservation…'
-        : 'Create paid DOCX (1 credit or active pass)';
+      : pendingDocx?.quote
+        ? pendingDocx.quote.authorizationType === 'entitlement'
+          ? `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX — included access`
+          : `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX — ${pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost} credit${(pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost) === 1 ? '' : 's'}`
+        : editBusy
+          ? 'Releasing reservation…'
+          : `Create DOCX — ${ocrCreditCost} credit${ocrCreditCost === 1 ? '' : 's'} or active pass (${ocrPageCount} page${ocrPageCount === 1 ? '' : 's'})`;
 
   return (
     <div>
@@ -340,13 +376,23 @@ export function PdfOcrTool() {
               <label className="field"><span className="field-label">Proofread page {page.pageNumber}</span><textarea rows={8} value={page.text} readOnly={Boolean(pendingDocx?.downloadStarted || editBusy)} onChange={(event) => { void updatePageText(page.pageNumber, event.target.value); }} /></label>
             </div>)}
             <div className="form-actions"><button className="button button-primary" type="button" onClick={() => void exportDocx()} disabled={!hasText || docxBusy || busy || editBusy}>{docxBusy ? 'Preparing DOCX…' : docxActionLabel}</button></div>
+            <p className="small muted">DOCX pricing is charged upfront: 1 credit per 10-page block. This document has {ocrPageCount} recognized page{ocrPageCount === 1 ? '' : 's'} ({ocrCreditCost} credit{ocrCreditCost === 1 ? '' : 's'}). An active Job-Search Pass or an owner-created email-access grant covers it.</p>
+            {pendingDocx?.quote && !pendingDocx.authorization ? <div className="export-confirmation" role="group" aria-label="Confirm paid DOCX export">
+              <strong>Confirm paid DOCX export</strong>
+              <p className="small">No credit has been charged yet. Review the server quote before confirming.</p>
+              {pendingDocx.quote.authorizationType === 'entitlement'
+                ? <p className="small"><strong>Included access — 0 extra credits.</strong> {pendingDocx.quote.passType?.startsWith('email-access') ? 'This is owner-created email access, not a Job-Search Pass.' : 'An active in-scope pass covers this export.'}</p>
+                : <p className="small"><strong>{pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost} credit{(pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost) === 1 ? '' : 's'} due.</strong> Current balance: {pendingDocx.quote.balance}; credits left after: {pendingDocx.quote.balanceAfter ?? 'not enough credits'}.</p>}
+              {!pendingDocx.quote.sufficient ? <div className="notice notice-error" role="alert"><strong>Insufficient credits — nothing charged.</strong><p className="small">Choose <Link href="/billing">credits or an active pass</Link>, then return to refresh the quote.</p></div> : null}
+            </div> : null}
             {!session ? <p className="small muted">Paid DOCX export requires an ApplyKit account and credit or active pass. <Link href="/account">Sign in</Link>. Free text download does not.</p> : null}
           </>}
           <div className="divider" />
           <h3>Visual region migration</h3>
           <p className="small muted">Detect heuristic candidates locally, review each one, then export only selected crops. This is not automatic background removal or a guarantee of classification.</p>
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={detectVisualRegions} disabled={!file || visualBusy || busy}>{visualBusy ? 'Analyzing…' : 'Detect visual elements'}</button><button className="button button-secondary" type="button" onClick={exportVisualPack} disabled={!includedRegions || visualBusy}>Export selected crops (ZIP)</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={detectVisualRegions} disabled={!file || visualBusy || busy}>{visualBusy ? 'Analyzing…' : 'Detect visual elements'}</button></div>
           {regions.length ? <ul className="file-list" style={{ marginTop: 12 }}>{regions.map((region) => <li key={region.id}><label className="checkbox-row"><input type="checkbox" checked={region.included && !region.duplicateOf} disabled={Boolean(region.duplicateOf)} onChange={() => toggleRegion(region.id)} /> Page {region.pageNumber} · {region.kind}{region.duplicateOf ? ' · duplicate' : ''}</label><span className="small mono">{Math.round(region.bbox.x0)}, {Math.round(region.bbox.y0)} → {Math.round(region.bbox.x1)}, {Math.round(region.bbox.y1)}</span></li>)}</ul> : null}
+          <VisualRegionPreviews pages={analyses} regions={regions} />
           <div className="notice" style={{ marginTop: 16 }}><strong>Reviewed Word reproduction</strong><p className="small">Select images or stamps above, proofread the text, then explicitly approve the review. The reviewed export embeds only those selected crops and uses the same paid-export authorization as the standard DOCX.</p></div>
           <label className="checkbox-row"><input type="checkbox" checked={visualReviewApproved} onChange={(event) => setVisualReviewApproved(event.target.checked)} /> I reviewed the OCR text and selected images/stamps</label>
           <div className="form-actions"><button className="button button-primary" type="button" onClick={() => void exportDocx(true)} disabled={!hasText || !includedRegions || !visualReviewApproved || docxBusy || busy || editBusy || Boolean(pendingDocx)}>{docxBusy ? 'Preparing reviewed DOCX…' : 'Apply detected images/stamps & create reviewed Word document'}</button></div>

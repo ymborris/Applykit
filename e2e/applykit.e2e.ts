@@ -70,7 +70,7 @@ test('public tool routes render without browser errors', async ({ page }) => {
   for (const route of [
     '/', '/pdf/ocr', '/pdf/redact', '/pdf/rotate', '/pdf/organize',
     '/pdf/watermark', '/pdf/page-numbers', '/image/crop', '/image/rotate', '/image/batch', '/billing',
-    '/word-to-pdf', '/pdf/word', '/image-to-word', '/word-to-image', '/cv-maker', '/cover-letter-maker',
+    '/word-to-pdf', '/pdf/word', '/image-to-word', '/word-to-image', '/job-seekers', '/pricing', '/cv-maker', '/cover-letter-maker',
     '/passport-photo-maker', '/passport-photo-maker/us-nonimmigrant-visa', '/passport-photo-maker/canada-passport-online',
   ]) {
     const response = await page.goto(route);
@@ -82,6 +82,22 @@ test('public tool routes render without browser errors', async ({ page }) => {
   await expect(homeLink).toHaveAttribute('href', '/');
   await page.setViewportSize({ width: 640, height: 900 });
   await expect(homeLink).toBeVisible();
+
+  await page.goto('/job-seekers');
+  await expect(page.getByRole('heading', { name: 'Job Seekers Hub', exact: true })).toBeVisible();
+  for (const href of ['/cv-maker', '/cover-letter-maker', '/ats-checker', '/application-tracker', '/application-bundle']) {
+    await expect(page.locator('main').locator(`a[href="${href}"]`).first()).toBeVisible();
+  }
+  await expect(page.locator('main').getByText('Always free · Open tracker', { exact: false })).toBeVisible();
+
+  const sitemapResponse = await page.goto('/sitemap.xml');
+  expect(sitemapResponse?.ok()).toBeTruthy();
+  const sitemapText = await sitemapResponse?.text();
+  expect(sitemapText).toContain('<urlset');
+  expect(sitemapText).toContain('/cv-maker');
+  const robotsResponse = await page.goto('/robots.txt');
+  expect(robotsResponse?.ok()).toBeTruthy();
+  expect(await robotsResponse?.text()).toContain('Sitemap:');
   expect(errors).toEqual([]);
 });
 
@@ -244,10 +260,11 @@ test('OCR runs with local assets and makes no external processing request', asyn
     if (isExternalRequest(page, url)) externalRequests.push(url);
   });
   await page.goto('/pdf/ocr');
-  await uploadPdf(page, await samplePdf());
+  await uploadPdf(page, await samplePdf(2));
   await page.getByRole('button', { name: 'Recognize text', exact: true }).click();
   const text = page.locator('textarea').first();
   await expect(text).toHaveValue(/ApplyKit OCR smoke test/, { timeout: 180_000 });
+  await expect(page.getByText(/This document has 2 recognized pages/)).toBeVisible();
   expect(externalRequests).toEqual([]);
 });
 
@@ -272,7 +289,7 @@ test('alteration-prohibited passport categories stay reference-only with local p
   await expect(page.getByRole('link', { name: 'Open requirements and local upload', exact: true })).toBeVisible();
 });
 
-test('US photo preset checks numbers and recovers from automatic estimation with a manual download', async ({ page }) => {
+test('US photo preset checks numbers and recovers from automatic estimation with a paid-pack gate', async ({ page }) => {
   const externalRequests: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
@@ -295,24 +312,108 @@ test('US photo preset checks numbers and recovers from automatic estimation with
   await page.getByRole('button', { name: 'Auto-crop & size (estimate)', exact: true }).click();
   await expect(page.locator('.photo-notice[role="alert"]')).toContainText(/could not estimate|not enough room/);
   await page.getByRole('button', { name: 'Apply manual crop & size', exact: true }).click();
-  await expect(page.getByText('Ready to download', { exact: true })).toBeVisible();
+  await expect(page.getByText('Preview ready — full pack requires authorization', { exact: true })).toBeVisible();
   await expect(page.getByText('Numeric output checks passed', { exact: true })).toBeVisible();
   await expect(page.locator('.photo-result-meta')).toContainText('600 × 600 px');
   await expect(page.locator('.photo-result-meta')).toContainText('image/jpeg');
-
-  const { download: file, bytes } = await download(page, 'Download photo');
-  expect(file.suggestedFilename()).toBe('us-nonimmigrant-visa-600x600.jpg');
-  expect(bytes.length).toBeGreaterThan(0);
-  expect(bytes.length).toBeLessThanOrEqual(240_000);
-  expect(bytes[0]).toBe(0xff);
-  expect(bytes[1]).toBe(0xd8);
-  const dimensions = await page.evaluate(async (encoded) => {
-    const response = await fetch(`data:image/jpeg;base64,${encoded}`);
-    const bitmap = await createImageBitmap(await response.blob());
-    return { width: bitmap.width, height: bitmap.height };
-  }, bytes.toString('base64'));
-  expect(dimensions).toEqual({ width: 600, height: 600 });
+  const preview = await page.getByAltText('Processed passport photo preview').evaluate(async (image) => {
+    const blob = await (await fetch((image as HTMLImageElement).src)).blob();
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const bitmap = await createImageBitmap(blob);
+    return { width: bitmap.width, height: bitmap.height, bytes: bytes.length, type: blob.type, signature: [bytes[0], bytes[1]] };
+  });
+  expect(preview).toEqual({ width: 600, height: 600, bytes: preview.bytes, type: 'image/jpeg', signature: [0xff, 0xd8] });
+  expect(preview.bytes).toBeLessThanOrEqual(240_000);
+  const downloads: string[] = [];
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await expect(page.getByRole('button', { name: 'Download full passport pack', exact: true })).toBeDisabled();
+  await expect(page.getByText(/Sign up to download/)).toBeVisible();
+  expect(downloads).toEqual([]);
   expect(externalRequests).toEqual([]);
+});
+
+test('Seller Studio redacts locked niches, prefills research CTAs, and uses the real pack image count', async ({ page }) => {
+  await page.goto('/seller/studio');
+  const tabs = page.locator('.tool-tabs').first().getByRole('button');
+  await expect(tabs).toHaveText(['Niche Finder', 'Seller Keyword Research', 'Listing pack', 'Mockup scene']);
+  const teaserResponsePromise = page.waitForResponse((response) => response.url().includes('/api/niche/teaser') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Find curated niches', exact: true }).click();
+  const teaserResponse = await teaserResponsePromise;
+  const teaser = await teaserResponse.json() as { niches: Array<Record<string, unknown> & { productIdeas?: string[]; title: string }> };
+  expect(teaser.niches).toHaveLength(3);
+  expect(teaser.niches.slice(1).every((niche) => Object.keys(niche).sort().join(',') === 'audience,rank,title')).toBe(true);
+  const wire = JSON.stringify(teaser);
+  expect(wire).not.toContain('plannerTemplate');
+  const first = teaser.niches[0];
+  const firstProduct = first.productIdeas![0];
+  const curatedProducts = [
+    'Reversible linen-blend capsule tee', 'Weekly digital business planner', 'Modular fabric storage bins',
+    'Personalized initial necklace (POD)', 'Printable multiplication study pack', 'Reusable coffee filter set',
+    'Personalized pet bandana (POD)', 'Reusable cotton makeup pouch',
+  ];
+  for (const product of curatedProducts.filter((product) => !first.productIdeas!.includes(product))) {
+    expect(wire).not.toContain(product);
+    expect(await page.content()).not.toContain(product);
+  }
+  const reportCard = page.locator('.niche-report-card').first();
+  await expect(reportCard).toContainText('Best platform recommendation');
+  await expect(reportCard).toContainText('Selling strategy / launch plan');
+  await expect(reportCard).toContainText('Free 7-day validation sprint outline');
+  await expect(page.locator('[data-locked-rank]')).toHaveCount(2);
+  const mockupHref = await reportCard.locator('.form-actions').getByRole('link', { name: 'Create mockups', exact: true }).getAttribute('href');
+  const keywordHref = await reportCard.locator('.form-actions').getByRole('link', { name: 'Seller Keyword Research', exact: true }).getAttribute('href');
+  expect(mockupHref).toContain('tab=mockup');
+  expect(keywordHref).toContain('tab=keywords');
+  await page.goto(mockupHref!);
+  await expect(page.locator('#scene-idea')).toHaveValue(firstProduct);
+  await page.goto(keywordHref!);
+  await expect(page.getByRole('heading', { name: 'Free Seller Keyword Research', exact: true })).toBeVisible();
+  expect(await page.locator('#seller-theme-text').inputValue()).toContain(firstProduct);
+  await page.locator('.tool-tabs').first().getByRole('button', { name: 'Listing pack', exact: true }).click();
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: await samplePng(page) },
+    { name: 'two.png', mimeType: 'image/png', buffer: await samplePng(page) },
+  ]);
+  await page.getByRole('button', { name: 'Create listing preview', exact: true }).click();
+  await expect(page.getByText(/Listing preview created with 2 exact-size images/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download listing pack — 1 credit, Seller Pro, or email access \(2 images\)/ })).toBeVisible();
+});
+
+test('Seller keyword studio generates ideas, analyzes bulk lists, and exports labeled CSV files', async ({ page }) => {
+  await page.goto('/seller/studio?tab=keywords&keyword=cotton%20tote&themes=organic%20cotton');
+  await expect(page.locator('#keyword-idea-seed')).toHaveValue('cotton tote');
+  await expect(page.locator('#keyword-idea-themes')).toHaveValue('organic cotton');
+  await page.getByRole('button', { name: 'Generate keyword ideas', exact: true }).click();
+  const ideaRows = page.locator('.keyword-idea-results tbody tr');
+  await expect(ideaRows.first()).toBeVisible();
+  expect(await ideaRows.count()).toBeGreaterThan(5);
+
+  const ideaDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export ideas CSV', exact: true }).click();
+  const ideaDownload = await ideaDownloadPromise;
+  expect(ideaDownload.suggestedFilename()).toBe('applykit-keyword-ideas.csv');
+  const ideaPath = await ideaDownload.path();
+  if (!ideaPath) throw new Error('Keyword ideas CSV has no local path');
+  const ideaCsv = await readFile(ideaPath, 'utf8');
+  expect(ideaCsv).toContain('ApplyKit editorial template');
+  expect(ideaCsv).toContain('intent_hint');
+  expect(ideaCsv).not.toContain('search_volume');
+
+  await page.locator('#keyword-bulk-input').fill('cotton tote\nbuy cotton tote');
+  await page.getByRole('button', { name: 'Analyze keyword list', exact: true }).click();
+  const bulkCard = page.locator('.keyword-studio-card').last();
+  await expect(bulkCard.locator('tbody tr')).toHaveCount(2);
+  await expect(bulkCard).toContainText('Transactional');
+  const analysisDownloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export analysis CSV', exact: true }).click();
+  const analysisDownload = await analysisDownloadPromise;
+  expect(analysisDownload.suggestedFilename()).toBe('applykit-keyword-analysis.csv');
+  const analysisPath = await analysisDownload.path();
+  if (!analysisPath) throw new Error('Keyword analysis CSV has no local path');
+  const analysisCsv = await readFile(analysisPath, 'utf8');
+  expect(analysisCsv).toContain('ApplyKit local heuristic');
+  expect(analysisCsv).toContain('Transactional');
+  expect(analysisCsv).not.toContain('keyword_difficulty');
 });
 
 test('background removal offers reviewed local color removal without an AI gate', async ({ page }) => {
@@ -438,24 +539,40 @@ test('image conversion and document upload remain local and reviewable', async (
   expect(externalRequests).toEqual([]);
 });
 
-test('CV template cards and live preview use the same profile content', async ({ page }) => {
+test('application bundle keeps the exact two-document contract and guest download gate', async ({ page }) => {
+  await page.goto('/application-bundle');
+  await expect(page.getByRole('heading', { name: 'Download your application bundle', exact: true })).toBeVisible();
+  const contents = page.getByText(/The ZIP contains exactly/);
+  await expect(contents).toContainText('cv.pdf');
+  await expect(contents).toContainText('cover-letter.pdf');
+  await expect(contents).toContainText('does not add photos, a README, or a free third document');
+  await expect(page.getByText(/2 credits total without a Pass/)).toBeVisible();
+  await expect(page.getByText(/0 extra with a Job-Search Pass/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download CV + cover-letter ZIP', exact: true })).toBeDisabled();
+  await expect(page.getByText(/Sign up to download/)).toBeVisible();
+});
+
+test('CV template cards and live preview use the same profile content with a paid-download gate', async ({ page }) => {
   await page.goto('/cv-maker');
   await page.getByLabel('Full name', { exact: true }).fill('Ada Lovelace');
   await page.getByLabel('Professional headline', { exact: true }).fill('Computational pioneer');
   await page.getByLabel('Profile summary', { exact: true }).fill('A profile used to verify the shared CV layout.');
   const cards = page.locator('.cv-template-card');
-  await expect(cards).toHaveCount(4);
-  await expect(page.locator('.cv-document-mini')).toHaveCount(4);
+  await expect(cards).toHaveCount(12);
+  await expect(page.locator('.cv-document-mini')).toHaveCount(12);
   await expect(cards.first()).toContainText('Ada Lovelace');
   await expect(cards.first()).toContainText('Computational pioneer');
-  await cards.nth(1).click();
+  await cards.nth(4).click();
   await expect(page.locator('#cv-template')).toHaveValue('modern-sidebar');
   const livePreview = page.locator('.cv-preview .cv-document');
   await expect(livePreview).toHaveAttribute('data-cv-template', 'modern-sidebar');
   await expect(livePreview).toContainText('Ada Lovelace');
   await expect(livePreview).toContainText('A profile used to verify the shared CV layout.');
-  const { bytes } = await download(page, 'Download PDF');
-  expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(0);
+  const downloads: string[] = [];
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await expect(page.getByRole('button', { name: /Download CV — 1 credit/ })).toBeDisabled();
+  await expect(page.getByText(/Sign up to download/)).toBeVisible();
+  expect(downloads).toEqual([]);
 });
 
 test('AI suggestions reject an unauthenticated request', async ({ request }) => {

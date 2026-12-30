@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SupabaseAuth } from '@/components/supabase-auth';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
+import { sandboxDisplayPriceCents } from '@/src/lib/monetization';
 
 type Product = {
   sku: string;
+  name?: string;
   credit_quantity: number;
   price: number | string;
   currency: string;
@@ -24,6 +26,7 @@ type Purchase = {
   status: string;
   provider: string | null;
   checkout_url: string | null;
+  provider_capture_id: string | null;
   created_at: string;
 };
 
@@ -55,6 +58,7 @@ type ApiResult = {
   status?: string;
   alreadyPaid?: boolean;
   mock?: boolean;
+  reconciliation?: string;
 };
 
 function formatDate(value: string | null) {
@@ -66,10 +70,28 @@ function formatAmount(value: number | string, currency: string) {
 }
 
 function productName(product: Product) {
-  if (product.product_type === 'entitlement') return 'Job-Search Pass';
-  if (product.sku === 'sandbox_photo_credit') return 'Single photo credit';
-  if (product.sku === 'sandbox_credits_4') return 'Four-credit pack';
+  if (product.name) return product.name;
+  if (product.product_type === 'entitlement') {
+    if (product.pass_type === 'seller-pro') return 'Seller Pro';
+    if (product.pass_type === 'pdf-image-plus') return 'PDF/Image Plus';
+    if (product.pass_type === 'student-pass') return 'Student Pass';
+    return 'Job-Search Pass';
+  }
   return product.sku;
+}
+
+function productPrice(product: Product) {
+  const previewPrice = product.is_sandbox ? sandboxDisplayPriceCents(product.sku) : 0;
+  if (previewPrice > 0) return `${formatAmount(previewPrice / 100, product.currency)} preview · $0.00 sandbox`;
+  return formatAmount(product.price, product.currency);
+}
+
+function productScope(product: Product) {
+  if (product.pass_type === 'seller-pro') return 'Niche reports, Seller listing/mockup packs, and expanded Brand Kit · future live product';
+  if (product.pass_type === 'job-search-pass') return 'Passport downloads, individual AI background downloads, OCR DOCX, separate CV/cover-letter downloads, and the two-document ZIP · fixed 30-day pass · no auto-renew';
+  if (product.pass_type === 'pdf-image-plus') return 'Pricing anchor only · no confirmed export scope';
+  if (product.pass_type === 'student-pass') return 'Inactive 90-day anchor · future caps only · no checkout or grants';
+  return 'Credits work on any paid output and never expire';
 }
 
 export function BillingPanel() {
@@ -110,7 +132,7 @@ export function BillingPanel() {
       if (!client || !session) return;
       try {
         const [purchaseResult, entitlementResult, subscriptionResult, balanceResult] = await Promise.all([
-          client.from('purchases').select('id,sku,amount,currency,status,provider,checkout_url,created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50),
+          client.from('purchases').select('id,sku,amount,currency,status,provider,checkout_url,provider_capture_id,created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50),
           client.from('entitlements').select('id,product_pass_type,starts_at,ends_at,status').eq('user_id', session.user.id).order('starts_at', { ascending: false }).limit(50),
           client.from('subscriptions').select('id,provider,provider_subscription_id,pass_type,status,current_period_start,current_period_end,cancel_at_period_end').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50),
           client.from('credit_balances').select('current_balance').eq('user_id', session.user.id).maybeSingle(),
@@ -133,11 +155,13 @@ export function BillingPanel() {
             products?: Product[];
             mode?: PaymentMode;
             provider?: PaymentProvider;
-            transport?: PaymentTransport;
-            error?: string;
-          };
+    transport?: PaymentTransport;
+    notice?: string;
+    error?: string;
+  };
           if (!response.ok) throw new Error(body.error ?? 'Products could not be loaded.');
           nextProducts = body.products ?? [];
+          if (body.notice) nextPaymentError = body.notice;
           nextMode = body.mode ?? null;
           nextProvider = body.provider ?? null;
           nextTransport = body.transport ?? null;
@@ -187,7 +211,9 @@ export function BillingPanel() {
       });
       const result = await response.json().catch(() => ({})) as ApiResult;
       if (!response.ok) throw new Error(result.error ?? 'The payment request failed.');
-      setNotice(success);
+      setNotice(result?.reconciliation === 'webhook_required'
+        ? 'Provider action recorded. ApplyKit will update the purchase when the signed webhook arrives.'
+        : success);
       setRefreshKey((key) => key + 1);
       return result;
     } catch (caught) {
@@ -205,11 +231,12 @@ export function BillingPanel() {
       `capture:${purchaseId}`,
       'PayPal return processed. Refreshing purchase status…',
     );
-    if (result?.status === 'pending') setNotice('PayPal is still processing this payment. Check back shortly.');
+    if (result?.status === 'pending') setNotice('PayPal capture evidence was recorded. The signed webhook will fulfill the purchase when it arrives.');
   }
 
   // PayPal returns to /billing with a purchase ID. The browser session token is
-  // required; the server verifies the order and capture before fulfilling it.
+  // required; the server verifies the order and capture before recording evidence.
+  // The signed native webhook remains the fulfillment path for REST purchases.
   useEffect(() => {
     if (!session || returnHandled.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -252,6 +279,9 @@ export function BillingPanel() {
     if (purchase.status === 'pending' && ownsCurrentProvider && mockSandbox) {
       return <div className="inline-actions"><button className="button button-primary button-small" type="button" onClick={() => apiAction('/api/payments/sandbox/complete', { purchaseId: purchase.id }, `complete:${purchase.id}`, 'Test payment completed and fulfillment recorded.')} disabled={Boolean(busy)}>Complete test payment</button><button className="button button-secondary button-small" type="button" onClick={() => apiAction('/api/purchases/cancel', { purchaseId: purchase.id }, `cancel:${purchase.id}`, 'Pending purchase cancelled.')} disabled={Boolean(busy)}>Cancel</button></div>;
     }
+    if (purchase.status === 'pending' && ownsCurrentProvider && payPalRest && purchase.provider_capture_id) {
+      return <span className="small muted">Capture recorded · waiting for signed webhook</span>;
+    }
     if (purchase.status === 'pending' && ownsCurrentProvider && payPalRest) {
       return <div className="inline-actions"><button className="button button-primary button-small" type="button" onClick={() => completePayPalPurchase(purchase.id)} disabled={Boolean(busy)}>Complete PayPal payment</button><button className="button button-secondary button-small" type="button" onClick={() => apiAction('/api/purchases/cancel', { purchaseId: purchase.id }, `cancel:${purchase.id}`, 'Pending purchase cancelled.')} disabled={Boolean(busy)}>Cancel</button></div>;
     }
@@ -268,8 +298,8 @@ export function BillingPanel() {
   return (
     <div className="billing-panel">
       <div className="notice notice-warning" style={{ marginBottom: 18 }}>
-        <strong>{paymentMode === 'live' ? 'Live PayPal checkout' : mockSandbox ? 'Sandbox payments — no real charges' : 'PayPal sandbox checkout'}</strong>
-        <p className="small">ApplyKit uses server-side prices and never collects card data. Mock checkout makes no network request; PayPal REST checkout uses PayPal’s approval and capture flow.</p>
+        <strong>{paymentMode === 'live' ? 'Live PayPal checkout' : mockSandbox ? 'Sandbox payments — no real charges' : paymentMode === 'sandbox' ? 'PayPal sandbox checkout' : 'PayPal checkout'}</strong>
+        <p className="small">ApplyKit uses server-side prices and never collects card data. Mock checkout makes no network request; PayPal REST checkout uses PayPal’s approval and capture flow. PayPal orders are one-time purchases, and Job Search Pass does not auto-renew.</p>
       </div>
       {error ? <div className="notice notice-error" role="alert" style={{ marginBottom: 16 }}>{error}</div> : null}
       {notice ? <div className="notice notice-success" role="status" style={{ marginBottom: 16 }}>{notice}</div> : null}
@@ -283,21 +313,26 @@ export function BillingPanel() {
 
       <section className="card">
         <h2>Products</h2>
-        <p className="small muted">Products come from ApplyKit’s server-side catalog. Paid prices must be explicitly configured before PayPal REST checkout can sell them.</p>
+        <p className="small muted">Products come from ApplyKit’s server-side catalog. CV and cover-letter previews are free; each full download costs a separate 1 credit unless an active in-scope pass covers it. The combined ZIP costs 2 credits total without a Pass and 0 extra with one. There is no first-download or bundle discount. <Link href="/pricing">View the public pricing and scope matrix</Link>.</p>
         {loading ? <p className="small">Loading products…</p> : null}
-        {!loading && products.length ? <div className="grid-3">{products.map((product) => <article className="card" key={product.sku} style={{ padding: 16 }}><h3>{productName(product)}</h3><p className="small">{product.product_type === 'entitlement' ? `${product.interval_days ?? '—'}-day pass` : `${product.credit_quantity} credits`} · {formatAmount(product.price, product.currency)}</p><button className="button button-primary button-small" type="button" onClick={() => checkout(product)} disabled={Boolean(busy)}>{busy === `checkout:${product.sku}` ? 'Creating…' : mockSandbox ? product.product_type === 'entitlement' ? 'Start sandbox subscription' : 'Sandbox checkout' : product.product_type === 'entitlement' ? 'Start with PayPal' : 'Buy with PayPal'}</button></article>)}</div> : null}
+        {!loading && products.length ? <div className="grid-3">{products.map((product) => <article className="card" key={product.sku} style={{ padding: 16 }}>
+          <h3>{productName(product)}</h3>
+          <p className="small">{product.product_type === 'entitlement' ? `${product.interval_days ?? '—'}-day pass` : `${product.credit_quantity} credits`} · {productPrice(product)}</p>
+          <p className="small muted">{productScope(product)}</p>
+          <button className="button button-primary button-small" type="button" onClick={() => checkout(product)} disabled={Boolean(busy)}>{busy === `checkout:${product.sku}` ? 'Creating…' : mockSandbox ? product.product_type === 'entitlement' ? 'Start sandbox subscription' : 'Sandbox checkout' : payPalRest && paymentMode === 'sandbox' ? 'PayPal sandbox checkout' : product.product_type === 'entitlement' ? 'Start with PayPal' : 'Buy with PayPal'}</button>
+        </article>)}</div> : null}
         {!loading && !products.length && !paymentError ? <p className="small muted">No products are configured for this payment mode and catalog.</p> : null}
       </section>
 
       <section className="card">
         <h2>Purchase management</h2>
-        <p className="small muted">Pending test purchases can be completed or cancelled. Paid purchases can be refunded through the current provider or receive an email receipt.</p>
+        <p className="small muted">Pending purchases can be completed or cancelled where supported. Paid purchases can be refunded through the current provider or receive an email receipt.</p>
         {purchases.length ? <div className="table-wrap"><table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>{purchases.map((purchase) => <tr key={purchase.id}><td>{purchase.sku ?? 'ApplyKit purchase'}</td><td>{formatAmount(purchase.amount, purchase.currency)}</td><td>{purchase.status}</td><td>{formatDate(purchase.created_at)}</td><td>{purchaseActions(purchase)}</td></tr>)}</tbody></table></div> : <p className="small muted">No purchases yet.</p>}
       </section>
 
       <section className="card">
         <h2>Subscriptions</h2>
-        <p className="small muted">Mock subscriptions represent test access only and do not renew or charge automatically. PayPal Orders API checkouts are one-time purchases.</p>
+        <p className="small muted">Mock subscriptions represent test access only and do not renew or charge automatically. PayPal Orders API checkouts are one-time purchases; Job Search Pass is a fixed 30-day entitlement with no auto-renew.</p>
         {subscriptions.length ? <div className="table-wrap"><table><thead><tr><th>Pass</th><th>Status</th><th>Current period</th><th>Actions</th></tr></thead><tbody>{subscriptions.map((subscription) => <tr key={subscription.id}><td>{subscription.pass_type ?? 'ApplyKit pass'}<br /><span className="small muted mono">{subscription.provider_subscription_id}</span></td><td>{subscription.status}{subscription.cancel_at_period_end ? ' · cancel at period end' : ''}</td><td>{formatDate(subscription.current_period_start)}<br />to {formatDate(subscription.current_period_end)}</td><td>{mockSandbox && subscription.provider === currentProviderRecord && (subscription.status === 'active' || subscription.status === 'trialing') ? <button className="button button-danger button-small" type="button" onClick={() => apiAction('/api/subscriptions/cancel', { subscriptionId: subscription.id }, `subscription:${subscription.id}`, 'Test subscription cancelled and its entitlement closed.')} disabled={Boolean(busy)}>Cancel test subscription</button> : <span className="small muted">Provider-managed</span>}</td></tr>)}</tbody></table></div> : <p className="small muted">No subscriptions yet.</p>}
       </section>
 

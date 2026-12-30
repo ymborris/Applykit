@@ -5,5 +5,5 @@ import { ToolShell } from '@/components/tool-shell';
 export const metadata: Metadata = { title: 'PDF to Word' };
 
 export default function PdfWordPage() {
-  return <ToolShell eyebrow="PDF SUITE / PHASE 2" title="PDF to Word" description="Convert selectable PDF text into an editable Word document locally."><PdfUtilityTool mode="word" /></ToolShell>;
+  return <ToolShell icon="word" eyebrow="PDF SUITE / PHASE 2" title="PDF to Word" description="Convert selectable PDF text into an editable Word document locally."><PdfUtilityTool mode="word" /></ToolShell>;
 }

@@ -109,25 +109,32 @@ async function openPdf(file: Blob, options: PdfProcessingOptions = {}) {
   }
 }
 
-export async function extractPdfText(file: Blob, options: PdfProcessingOptions = {}) {
+export type PdfPageText = { pageNumber: number; text: string };
+
+export async function extractPdfPageTexts(file: Blob, options: PdfProcessingOptions = {}): Promise<PdfPageText[]> {
   const opened = await openPdf(file, options);
   const document = opened.document;
   try {
-    const pages: string[] = [];
+    const pages: PdfPageText[] = [];
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       try {
         const content = await page.getTextContent();
         const text = content.items.map((item) => typeof item.str === 'string' ? item.str : '').join(' ').replace(/\s+/g, ' ').trim();
-        pages.push(`Page ${pageNumber}\n${text}`);
+        pages.push({ pageNumber, text });
       } finally {
         page.cleanup();
       }
     }
-    return pages.join('\n\n');
+    return pages;
   } finally {
     await opened.task.destroy();
   }
+}
+
+export async function extractPdfText(file: Blob, options: PdfProcessingOptions = {}) {
+  const pages = await extractPdfPageTexts(file, options);
+  return pages.map((page) => `Page ${page.pageNumber}\n${page.text}`).join('\n\n');
 }
 
 export type PdfScanInspection = {

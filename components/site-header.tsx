@@ -3,16 +3,15 @@ import { Icon } from '@/components/icons';
 
 const links: Array<{ href: string; label: string; className?: string }> = [
   { href: '/', label: 'Home' },
+  { href: '/job-seekers', label: 'Job Seekers Hub', className: 'nav-job-seekers' },
+  { href: '/pricing', label: 'Pricing' },
   { href: '/passport-photo-maker', label: 'Passport Photo' },
   { href: '/image-to-pdf', label: 'PDF Tools', className: 'nav-pdf-tools' },
   { href: '/image/converter', label: 'Image Tools', className: 'nav-image-tools' },
-  { href: '/cv-maker', label: 'CV & Letters', className: 'nav-cv-letters' },
-  { href: '/brand-kit', label: 'Brand Kit' },
-  { href: '/seller/studio', label: 'Seller Studio' },
-  { href: '/application-tracker', label: 'Application Tracker' },
-  { href: '/ats-checker', label: 'ATS Keyword Tracker' },
-  { href: '/#tool-directory', label: 'All Tools' },
-  { href: '/billing', label: 'Billing' },
+  { href: '/brand-kit', label: 'Brand Kit', className: 'nav-secondary-tool' },
+  { href: '/seller/studio', label: 'Seller Studio', className: 'nav-secondary-tool' },
+  { href: '/students', label: 'Students Hub', className: 'nav-secondary-tool' },
+  { href: '/#tool-directory', label: 'All Tools', className: 'nav-secondary-tool' },
 ];
 
 export function SiteHeader() {

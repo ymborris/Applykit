@@ -10,25 +10,41 @@ import {
   ocrCreditsForPageCount,
   OCR_EXPORT_CREDIT_COST,
   orderProductSnapshot,
+  PAYPAL_ORDER_PRODUCT_CODES,
   proposedPricingProducts,
   PRICING_PRODUCTS,
+  isPayPalOrderProduct,
   usdFromCents,
 } from '@/src/lib/pricing';
 
 describe('ApplyKit pricing v2', () => {
-  it('keeps every price anchor proposed and none active before catalog approval', () => {
-    expect(proposedPricingProducts().map((product) => product.code)).toEqual([
+  it('activates exactly the four requested PayPal sandbox products', () => {
+    expect(PAYPAL_ORDER_PRODUCT_CODES).toEqual([
       'credits_single', 'credits_starter', 'credits_creator', 'job_search_pass_30d',
-      'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly',
     ]);
-    expect(activePricingProducts()).toEqual([]);
-    expect(PRICING_PRODUCTS.every((product) => !product.active)).toBe(true);
+    expect(activePricingProducts().map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    expect(PRICING_PRODUCTS.filter((product) => product.active).map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    expect(proposedPricingProducts().map((product) => product.code)).toEqual([
+      'pdf_image_plus_monthly', 'pdf_image_plus_yearly', 'seller_pro_monthly', 'seller_pro_yearly', 'student_pass_90d',
+      // v3 adds the General / All Access anchor only; its price is unapproved.
+      'all_access_pass_90d',
+    ]);
     expect(usdFromCents(299)).toBe('2.99');
   });
 
-  it('keeps price anchors out of the approved live catalog and snapshots order terms', () => {
-    expect(approvedPricingProducts()).toEqual([]);
-    expect(PRICING_PRODUCTS.every((product) => product.catalogStatus === 'price_anchor')).toBe(true);
+  it('keeps PDF/Image Plus and Seller Pro as inactive anchors and snapshots order terms', () => {
+    expect(approvedPricingProducts().map((product) => product.code)).toEqual(PAYPAL_ORDER_PRODUCT_CODES);
+    for (const product of PRICING_PRODUCTS.filter((item) => !isPayPalOrderProduct(item.code))) {
+      expect(product.active).toBe(false);
+      expect(product.catalogStatus).toBe('price_anchor');
+      expect(isPayPalOrderProduct(product.code)).toBe(false);
+    }
+    expect(getPricingProduct('job_search_pass_30d')).toMatchObject({
+      price_cents: 799, credits: 0, duration_days: 30, active: true, catalogStatus: 'approved',
+    });
+    expect(getPricingProduct('student_pass_90d')).toMatchObject({
+      price_cents: 1499, credits: 0, duration_days: 90, active: false, catalogStatus: 'price_anchor', pass_type: 'student-pass',
+    });
     expect(orderProductSnapshot(getPricingProduct('credits_starter')!)).toMatchObject({
       sku: 'credits_starter',
       credit_quantity: 5,
@@ -37,7 +53,7 @@ describe('ApplyKit pricing v2', () => {
     });
   });
 
-  it('keeps page-based OCR pricing as a proposal and tests pass stacking/expiry', () => {
+  it('applies the confirmed page-based OCR tariff and tests pass stacking/expiry', () => {
     expect(OCR_EXPORT_CREDIT_COST).toBe(1);
     expect([1, 10, 11, 20, 21].map(ocrCreditsForPageCount)).toEqual([1, 1, 2, 2, 3]);
     expect(() => ocrCreditsForPageCount(0)).toThrow('positive');

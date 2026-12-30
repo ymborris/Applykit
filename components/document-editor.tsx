@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { CvDocumentPreview } from '@/components/cv-document-preview';
 import { createProfilePdf } from '@/lib/document-pdf';
 import { cvSampleProfile, profileHasContent } from '@/lib/cv-document';
-import { downloadBlob } from '@/lib/image';
+import { PaidExportButton } from '@/components/paid-export-button';
 import { emptyProfile, importedFieldsAfterEdit, profileToText, type Profile } from '@/lib/profile';
 import { isCvTemplate, modernCvTemplates, type CvTemplate } from '@/lib/cv-templates';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
@@ -30,7 +30,6 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
   const [importApproval, setImportApproval] = useState<'none' | 'pending' | 'approved'>('none');
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -93,23 +92,6 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
     }
   }
 
-  async function download() {
-    if (importApproval === 'pending') {
-      setError('Review the auto-filled fields and approve the document import before downloading.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const blob = await createProfilePdf(profile, mode, { template: mode === 'cv' ? template : 'classic' });
-      downloadBlob(blob, `${mode === 'cv' ? 'cv' : 'cover-letter'}-${profile.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'applykit'}.pdf`);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The PDF could not be created.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   // Uploaded text remains browser-local. Only manually entered profile text is
   // eligible for AI context, even after a reviewed import has populated a field.
   const manualText = (field: keyof Profile) => importedFields.has(field) ? '' : profile[field];
@@ -138,8 +120,8 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
       {importedFields.size ? <div className="notice"><strong>Document-imported text stays out of AI requests.</strong><p className="small">Clear and re-enter an imported field before using it as AI context. Your uploaded documents are never sent to a provider.</p></div> : null}
       {importApproval === 'pending' ? <div className="notice notice-warning" role="status"><strong>Review required before proceeding</strong><p className="small">Extracted fields are auto-filled below. Check them carefully and use “Approve extracted fields &amp; continue” in the import panel before saving or downloading.</p></div> : null}
       {mode === 'cv' ? <section className="card cv-template-picker">
-        <div className="card-heading-row"><div><span className="eyebrow">CHOOSE YOUR LAYOUT</span><h2>Four modern CV templates</h2></div><Icon name="template" className="card-heading-icon" /></div>
-        <p className="small">Preview a style before uploading a document or creating your CV. Your selection also applies to the live preview and PDF.</p>
+        <div className="card-heading-row"><div><span className="eyebrow">CHOOSE YOUR LAYOUT</span><h2>{modernCvTemplates.length} CV templates</h2></div><Icon name="template" className="card-heading-icon" /></div>
+        <p className="small">Preview a style before uploading a document or creating your CV. Regional names describe visual conventions, not official formatting requirements. Your selection also applies to the live preview and PDF.</p>
         <div className="cv-template-grid">{modernCvTemplates.map((item) => <button type="button" className={`cv-template-card ${template === item.id ? 'active' : ''}`} key={item.id} aria-pressed={template === item.id} onClick={() => { setTemplate(item.id); setSaved(false); }}>
           <CvDocumentPreview profile={profileHasContent(profile) ? profile : cvSampleProfile} template={item.id} mini />
           <strong>{item.name}</strong><small>{item.description}</small>
@@ -172,10 +154,7 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
               <div className="field">
                 <label htmlFor="cv-template">CV style</label>
                 <select id="cv-template" value={template} onChange={(event) => { setTemplate(event.target.value as CvTemplate); setSaved(false); }}>
-                  <option value="modern">Modern Studio</option>
-                  <option value="modern-sidebar">Modern Sidebar</option>
-                  <option value="modern-bold">Modern Bold</option>
-                  <option value="modern-clean">Modern Clean</option>
+                  {modernCvTemplates.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
                   <option value="classic">Classic (legacy)</option>
                   <option value="compact">Compact (legacy)</option>
                 </select>
@@ -196,13 +175,25 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
           {error ? <div className="notice notice-error" role="alert">{error}</div> : null}
           <div className="form-actions">
             <button className="button button-secondary" type="button" onClick={saveLocally} disabled={!loaded || importApproval === 'pending'}>Save profile locally</button>
-            <button className="button button-primary" type="button" onClick={download} disabled={busy || !loaded || importApproval === 'pending'}>{busy ? 'Creating PDF…' : 'Download PDF'}</button>
+            <PaidExportButton
+              tool={mode === 'cv' ? 'cv-export' : 'cover-letter-export'}
+              label={mode === 'cv' ? 'Download CV — 1 credit' : 'Download Cover Letter — 1 credit'}
+              busyLabel="Authorizing PDF…"
+              confirmBeforeCharge
+              documentName={mode === 'cv' ? 'CV' : 'Cover letter'}
+              disabled={!loaded || importApproval === 'pending'}
+              revision={JSON.stringify([mode, profile, mode === 'cv' ? template : 'classic', [...importedFields]])}
+              getOutput={async () => ({
+                blob: await createProfilePdf(profile, mode, { template: mode === 'cv' ? template : 'classic' }),
+                filename: `${mode === 'cv' ? 'cv' : 'cover-letter'}-${profile.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'applykit'}.pdf`,
+              })}
+            />
             {saved ? <span className="notice notice-success small saved-notice">Saved in this browser</span> : null}
           </div>
         </section>
         <section className="card preview-card">
-          <div className="card-heading-row"><div><span className="eyebrow">LIVE PREVIEW</span><h2>Document preview</h2></div><Icon name="file" className="card-heading-icon" /></div>
-          <p className="small">Review the text before downloading. The PDF is generated locally.</p>
+          <div className="card-heading-row"><div><span className="eyebrow">LIVE PREVIEW</span><h2>Document preview</h2></div><Icon name={mode === 'cv' ? 'cv' : 'word'} className="card-heading-icon" /></div>
+          <p className="small">Review the full readable preview for free. The downloadable PDF is generated locally only after the entitlement check succeeds.</p>
           <div className={`document-preview ${mode === 'cv' ? 'cv-preview' : ''}`}>{mode === 'cv'
             ? <CvDocumentPreview profile={profile} template={template} />
             : profileToText(profile, mode) || 'Start entering your details to see a preview.'}</div>
