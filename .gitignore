@@ -10,3 +10,7 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# Cloudflare OpenNext staging build output (never committed)
+.open-next/
+.wrangler/

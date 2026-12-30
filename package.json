@@ -3,12 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "cf:deploy:production": "opennextjs-cloudflare deploy -- --env production",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:typecheck": "wrangler deploy --dry-run --outdir /tmp/cf-dryrun",
+    "dev": "next dev --hostname 0.0.0.0",
     "start": "next start --hostname 0.0.0.0",
-    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",
@@ -28,11 +33,13 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@playwright/test": "1.66.1",
     "@types/node": "22.12.0",
     "@types/react": "19.0.3",
     "@types/react-dom": "19.0.2",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.4",
+    "wrangler": "^4.177.0"
   }
 }

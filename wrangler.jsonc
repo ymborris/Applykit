@@ -1,0 +1,37 @@
+{
+  // Cloudflare staging for ApplyKit (OpenNext Cloudflare adapter).
+  // The default (top-level) environment is the FREE STAGING worker built from
+  // every pushed branch commit; `env.production` is the production worker the
+  // founder deploys manually after merge. Deploy with:
+  //   npm run cf:deploy             -> staging worker
+  //   npm run cf:deploy:production  -> production worker
+  // Secrets and vars are set per environment in the Cloudflare dashboard
+  // (names documented in docs/CLOUDFLARE_STAGING.md — values are never stored
+  // in this repository).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "applykit-staging",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "env": {
+    "production": {
+      "name": "applykit-production",
+      // Same build output, same runtime flags. Vars/secrets for production are
+      // managed under this environment in the Cloudflare dashboard.
+      "assets": {
+        "binding": "ASSETS",
+        "directory": ".open-next/assets"
+      },
+      "observability": {
+        "enabled": true
+      }
+    }
+  }
+}

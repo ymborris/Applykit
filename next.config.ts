@@ -1,5 +1,18 @@
 import type { NextConfig } from 'next';
 
+// Cloudflare staging (OpenNext) dev-mode bindings. The initialiser only runs
+// while `next dev` is executing; `next build` on Netlify, locally, and inside
+// the OpenNext Cloudflare build itself never invokes it, so the Netlify
+// production build is byte-for-byte unaffected. See docs/CLOUDFLARE_STAGING.md.
+if (process.env.NODE_ENV === 'development') {
+  void import('@opennextjs/cloudflare').then((module) => {
+    module.initOpenNextCloudflareForDev();
+  }).catch(() => {
+    // Staging bindings are optional for local development; app behaviour
+    // never depends on Cloudflare-specific context.
+  });
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
