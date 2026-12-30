@@ -17,7 +17,7 @@ export type ExtractableProfileField =
 export type ExtractedDocument = {
   name: string;
   text: string;
-  method: 'PDF text' | 'DOCX text' | 'local OCR';
+  method: 'PDF text' | 'DOCX text' | 'local OCR' | 'plain text';
   candidates: Partial<Profile>;
 };
 
@@ -93,6 +93,17 @@ function fileName(file: Blob): string {
   return 'name' in file && typeof file.name === 'string' ? file.name : 'document';
 }
 
+export type JobPostingCandidates = { jobTitle: string; company: string };
+
+/** Deterministic labeled extraction from a pasted or uploaded job posting. */
+export function extractJobPostingCandidates(text: string): JobPostingCandidates {
+  const lines = text.replace(/\r/g, '').split('\n').map((line) => line.trim()).filter(Boolean);
+  return {
+    jobTitle: labeledValue(lines, ['job title', 'position', 'role', 'title', 'vacancy']),
+    company: labeledValue(lines, ['company', 'employer', 'organisation', 'organization']),
+  };
+}
+
 /** Extract a PDF, DOCX, or image entirely in the browser. */
 export async function extractDocumentLocally(
   file: Blob,
@@ -103,7 +114,8 @@ export async function extractDocumentLocally(
   const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
   const isDocx = lowerName.endsWith('.docx') || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(lowerName);
-  if (!isPdf && !isDocx && !isImage) throw new Error('Choose a PDF, DOCX, or image document.');
+  const isPlainText = file.type.startsWith('text/') || /\.(txt|md|markdown|bib|ris)$/i.test(lowerName);
+  if (!isPdf && !isDocx && !isImage && !isPlainText) throw new Error('Choose a PDF, DOCX, TXT, or image document.');
 
   let text = '';
   let method: ExtractedDocument['method'];
@@ -123,6 +135,10 @@ export async function extractDocumentLocally(
     const { extractDocxText } = await import('@/lib/document-conversion');
     text = await extractDocxText(file);
     method = 'DOCX text';
+  } else if (isPlainText) {
+    onProgress?.('Reading plain text locally');
+    text = await file.text();
+    method = 'plain text';
   } else {
     onProgress?.('Running local OCR on the image');
     const recognized = await recognizeImage(file, (progress) => onProgress?.(progress.status));

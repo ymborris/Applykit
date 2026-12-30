@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { SupabaseAuth } from '@/components/supabase-auth';
 import { AdminOperations } from '@/components/admin-operations';
+import { AdminAiControls } from '@/components/admin-ai-controls';
 import { Icon } from '@/components/icons';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 
@@ -326,6 +327,8 @@ export function AdminPanel() {
           <p className="small muted">Netlify reports team totals, not reliable per-site splits. ApplyKit used/remaining values are manual estimates, not API actuals. Reserve: {latestBudget.reserve_credits ?? '—'} · MarketLift slice: {latestBudget.marketlift_slice_credits ?? '—'}.</p>
         </> : <div className="notice">No manual Netlify budget snapshot has been entered yet. Add one below; a manually noted balance is not a live reading.</div>}
       </section>
+
+      {isAdmin ? <AdminAiControls /> : null}
 
       <section className="card ai-health" id="ai-provider-health">
         <div className="card-heading-row"><div><span className="eyebrow">SERVER-SIDE HEALTH</span><h2>AI provider notifications</h2></div><Icon name="sparkles" className="card-heading-icon" /></div>

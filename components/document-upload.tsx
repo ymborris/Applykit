@@ -28,13 +28,16 @@ function supported(file: File): boolean {
   return file.type === 'application/pdf'
     || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     || file.type.startsWith('image/')
-    || /\.(pdf|docx|png|jpe?g|webp|gif|bmp|avif)$/i.test(name);
+    || file.type.startsWith('text/')
+    || /\.(pdf|docx|txt|md|png|jpe?g|webp|gif|bmp|avif)$/i.test(name);
 }
 
-export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
+export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus, variant = 'cv' }: {
   onAutoFill: (fields: Partial<Profile>) => void;
   onApprove: () => void;
   approvalStatus: 'none' | 'pending' | 'approved';
+  /** Cover-letter mode reuses the same resume extraction for parity. */
+  variant?: 'cv' | 'cover-letter';
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -51,7 +54,7 @@ export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
     setError(''); setNotice(''); setResults([]);
     if (!next.length) { setFiles([]); return; }
     if (next.length > 5) { setError('Choose up to five documents at a time.'); setFiles([]); return; }
-    if (next.some((file) => !supported(file))) { setError('Choose PDF, DOCX, or image documents.'); setFiles([]); return; }
+    if (next.some((file) => !supported(file))) { setError('Choose PDF, DOCX, TXT, or image documents.'); setFiles([]); return; }
     if (next.some((file) => file.size > 10 * 1024 * 1024)) { setError('Keep each document below 10 MB for local processing.'); setFiles([]); return; }
     setFiles(next);
   }
@@ -106,7 +109,7 @@ export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
         <div><span className="eyebrow">LOCAL DOCUMENT IMPORT</span><h2>Upload documents to review</h2></div>
         <Icon name="upload" className="card-heading-icon" />
       </div>
-      <p className="small">Upload an ID, education record, CV, or other document. Text is extracted in this browser using PDF text, DOCX parsing, or local OCR. <strong>Document contents are never sent to an AI provider.</strong></p>
+      <p className="small">Upload your CV, resume, or another document. Text is extracted in this browser using PDF text, DOCX parsing, plain text, or local OCR. <strong>Document contents are never sent to an AI provider.</strong></p>
       <label
         className={`upload-zone ${dragging ? 'upload-zone-active' : ''}`}
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
@@ -114,8 +117,8 @@ export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
         onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFiles(event.dataTransfer.files); }}
       >
         <Icon name="document" />
-        <strong>{files.length ? `${files.length} document${files.length === 1 ? '' : 's'} selected` : 'Choose or drop documents'}</strong>
-        <span>PDF, DOCX, JPG, PNG, WebP, or another supported image · up to 5 files, 10 MB each</span>
+        <strong>{files.length ? `${files.length} document${files.length === 1 ? '' : 's'} selected` : variant === 'cover-letter' ? 'Choose or drop your CV / resume' : 'Choose or drop documents'}</strong>
+        <span>PDF, DOCX, TXT, JPG, PNG, WebP, or another supported file · up to 5 files, 10 MB each</span>
         <input ref={inputRef} type="file" accept=".pdf,.docx,image/*,application/pdf" multiple onChange={(event) => chooseFiles(event.target.files)} />
       </label>
       {files.length ? <ul className="file-list">{files.map((file, index) => <li key={`${file.name}-${index}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></li>)}</ul> : null}
@@ -128,7 +131,7 @@ export function DocumentUploadPanel({ onAutoFill, onApprove, approvalStatus }: {
       </div>
       {results.length ? <div className="extracted-review">
         <h3>Review extracted text</h3>
-        <p className="small muted">Labeled fields have been auto-filled in the CV form. Nothing is approved for export until you review the form and choose the approval button below.</p>
+        <p className="small muted">Labeled fields have been auto-filled in the form below. Nothing is approved for export until you review the form and choose the approval button below.</p>
         {results.map((result, index) => <details key={`${result.name}-${index}`} className="extracted-document"><summary>{result.name} · {result.method}</summary><pre>{result.text}</pre></details>)}
         {entries.length ? <>
           <h3>Auto-filled fields — review required</h3>

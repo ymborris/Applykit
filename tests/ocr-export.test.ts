@@ -21,6 +21,21 @@ describe('proofread OCR export', () => {
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const xml = await zip.file('word/document.xml')?.async('string');
     expect(xml).toContain('Edited by the user');
+    expect(xml).not.toContain('Page 1');
+  });
+
+  it('labels pages only when the document has more than one page', async () => {
+    const blob = await ocrResultToDocx({
+      pages: [
+        { pageNumber: 1, text: 'First page body', confidence: 90 },
+        { pageNumber: 2, text: 'Second page body', confidence: 90 },
+      ],
+    });
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    const xml = await zip.file('word/document.xml')?.async('string');
     expect(xml).toContain('Page 1');
+    expect(xml).toContain('Page 2');
+    expect(xml).toContain('First page body');
+    expect(xml).toContain('Second page body');
   });
 });

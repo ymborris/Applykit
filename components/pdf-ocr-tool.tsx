@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob, formatBytes } from '@/lib/image';
 import {
   combineOcrPages,
@@ -11,7 +11,13 @@ import {
   type OcrResult,
 } from '@/lib/ocr';
 import { inspectPdfScans } from '@/lib/pdf-processor';
-import { ocrResultToDocx, ocrResultToReviewedDocx } from '@/lib/ocr-export';
+import {
+  ocrResultToDocx,
+  ocrResultToReviewedDocx,
+  ocrResultToText,
+  previewOcrPageLayout,
+} from '@/lib/ocr-export';
+import type { OcrLayoutBlock } from '@/lib/ocr-layout';
 import {
   analyzeVisualFile,
   type VisualPageAnalysis,
@@ -70,6 +76,32 @@ export function PdfOcrTool() {
   const [regions, setRegions] = useState<VisualRegion[]>([]);
   const [pendingDocx, setPendingDocx] = useState<PendingDocx | null>(null);
   const [visualReviewApproved, setVisualReviewApproved] = useState(false);
+  const [pageImageUrls, setPageImageUrls] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    const urls: Record<number, string> = {};
+    for (const analysis of analyses) urls[analysis.pageNumber] = URL.createObjectURL(analysis.blob);
+    setPageImageUrls(urls);
+    return () => { for (const url of Object.values(urls)) URL.revokeObjectURL(url); };
+  }, [analyses]);
+
+  const pageLayouts = useMemo(() => {
+    if (!result) return new Map<number, ReturnType<typeof previewOcrPageLayout>>();
+    return new Map(result.pages.map((page) => [page.pageNumber, previewOcrPageLayout(page)]));
+  }, [result]);
+
+  const lowConfidenceWords = useMemo(() => {
+    if (!result) return new Map<number, Set<string>>();
+    const maps = new Map<number, Set<string>>();
+    for (const page of result.pages) {
+      const weak = new Set<string>();
+      for (const word of page.words ?? []) {
+        if (word.confidence < 75 && word.text.trim().length > 1) weak.add(word.text);
+      }
+      maps.set(page.pageNumber, weak);
+    }
+    return maps;
+  }, [result]);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +167,12 @@ export function PdfOcrTool() {
       } else {
         setNotice('OCR complete. Review and edit each page before exporting.');
       }
+      // Best-effort page render for the side-by-side proofreader image; a
+      // failure here never blocks the recognized text or the exports.
+      analyzeVisualFile(file, { pdf: isPdf(file) }).then((next) => {
+        setAnalyses(next);
+        setRegions(next.flatMap((page) => page.regions));
+      }).catch(() => { /* the proofreader stays usable without the image */ });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'OCR could not process this file. Check that it is readable and not encrypted.');
     } finally {
@@ -168,14 +206,15 @@ export function PdfOcrTool() {
     setPendingDocx(null); setVisualReviewApproved(false);
     setResult((current) => {
       if (!current) return current;
-      const pages = current.pages.map((page) => page.pageNumber === pageNumber ? { ...page, text } : page);
+      const pages = current.pages.map((page) => page.pageNumber === pageNumber ? { ...page, text, edited: true } : page);
       return { ...current, ...combineOcrPages(pages) };
     });
   }
 
   function saveText() {
     if (!result || !file) return;
-    downloadBlob(new Blob([result.text], { type: 'text/plain;charset=utf-8' }), outputName(file, 'ocr.txt'));
+    const structured = ocrResultToText(result);
+    downloadBlob(new Blob([structured || result.text], { type: 'text/plain;charset=utf-8' }), outputName(file, 'ocr.txt'));
   }
 
   async function exportDocxInternal(includeVisuals = false) {
@@ -338,6 +377,47 @@ export function PdfOcrTool() {
           ? 'Releasing reservation…'
           : `Create DOCX — ${ocrCreditCost} credit${ocrCreditCost === 1 ? '' : 's'} or active pass (${ocrPageCount} page${ocrPageCount === 1 ? '' : 's'})`;
 
+  function renderStructuredBlock(block: OcrLayoutBlock, pageNumber: number) {
+    const weak = lowConfidenceWords.get(pageNumber) ?? new Set<string>();
+    const highlight = (line: string, key: string) => {
+      if (!weak.size) return line;
+      const tokens = line.split(/(\s+)/);
+      return tokens.map((token, index) => weak.has(token.trim())
+        ? <mark key={`${key}-${index}`} style={{ background: '#ffe58f' }}>{token}</mark>
+        : <span key={`${key}-${index}`}>{token}</span>);
+    };
+    if (block.kind === 'text') {
+      if (block.heading) {
+        return <p key={`h-${block.bbox.y0}`} style={{ fontWeight: 700, fontSize: '1.05em', margin: '8px 0 4px' }}>{highlight(block.lines.join(' '), `h${block.bbox.y0}`)} <span className="small muted">· heading</span></p>;
+      }
+      return block.lines.map((line, index) => <p key={`t-${block.bbox.y0}-${index}`} style={{ margin: 0 }}>{highlight(line, `t${block.bbox.y0}-${index}`)}</p>);
+    }
+    if (block.kind === 'fields') {
+      return block.rows.map((row, index) => (
+        <p key={`f-${block.bbox.y0}-${index}`} style={{ margin: 0 }}>
+          <strong>{highlight(`${row.label}:`, `fl${index}`)}</strong>{' '}
+          {highlight(row.value, `fv${index}`)} <span className="small muted">· label/value</span>
+        </p>
+      ));
+    }
+    return (
+      <table key={`tb-${block.bbox.y0}`} style={{ borderCollapse: 'collapse', margin: '8px 0' }}>
+        <tbody>
+          {block.rows.map((row, rowIndex) => <tr key={`r${rowIndex}`}>
+            {row.map((cell, cellIndex) => (
+              <td key={`c${cellIndex}`} style={{
+                border: '1px solid #d0d0d0',
+                padding: '2px 8px',
+                textAlign: block.numericRightColumn && cellIndex === row.length - 1 ? 'right' : 'left',
+                fontWeight: block.boldRowIndexes.includes(rowIndex) ? 700 : 400,
+              }}>{highlight(cell, `tc${rowIndex}-${cellIndex}`)}</td>
+            ))}
+          </tr>)}
+        </tbody>
+      </table>
+    );
+  }
+
   return (
     <div>
       <div className="tool-tabs">
@@ -370,11 +450,28 @@ export function PdfOcrTool() {
           {!result ? <p className="small muted">Your recognized text, confidence, and layout will appear here.</p> : <>
             <div className="stat"><span>Average confidence</span><strong>{result.confidence}%</strong></div>
             <p className="small muted">Confidence is an OCR estimate, not a correctness guarantee. Edit the text below; the DOCX uses your edits.</p>
-            {result.pages.map((page) => <div key={page.pageNumber} style={{ marginTop: 16 }}>
-              <h3>Page {page.pageNumber} · {page.confidence}% confidence</h3>
-              <p className="small muted">{page.blocks?.length ?? 0} blocks · {page.lines?.length ?? 0} lines · {page.words?.length ?? 0} words{page.width && page.height ? ` · ${page.width}×${page.height}px` : ''}</p>
-              <label className="field"><span className="field-label">Proofread page {page.pageNumber}</span><textarea rows={8} value={page.text} readOnly={Boolean(pendingDocx?.downloadStarted || editBusy)} onChange={(event) => { void updatePageText(page.pageNumber, event.target.value); }} /></label>
-            </div>)}
+            {result.pages.map((page) => {
+              const layout = pageLayouts.get(page.pageNumber);
+              return <div key={page.pageNumber} style={{ marginTop: 16 }}>
+                <h3>Page {page.pageNumber} · {page.confidence}% confidence</h3>
+                <p className="small muted">{page.blocks?.length ?? 0} blocks · {page.lines?.length ?? 0} lines · {page.words?.length ?? 0} words{page.width && page.height ? ` · ${page.width}×${page.height}px` : ''}</p>
+                <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '0 0 240px', maxWidth: 240 }}>
+                    {pageImageUrls[page.pageNumber]
+                      ? <img src={pageImageUrls[page.pageNumber]} alt={`Rendered page ${page.pageNumber}`} style={{ width: '100%', border: '1px solid #d0d0d0' }} />
+                      : <div className="small muted" style={{ border: '1px dashed #d0d0d0', padding: 12 }}>Page image appears here after the local render; use “Detect visual elements” to (re)build it.</div>}
+                    {layout?.excluded.length ? <div className="small muted" style={{ marginTop: 8 }}><strong>Excluded print header/footer:</strong><ul style={{ margin: '4px 0 0 16px', padding: 0 }}>{layout.excluded.map((item, index) => <li key={index}>{item.slice(0, 80)}</li>)}</ul></div> : null}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 260 }}>
+                    {layout ? <div style={{ border: '1px solid #e0e0e0', padding: 12, marginBottom: 8, background: '#fafafa' }}>
+                      <p className="small muted" style={{ marginTop: 0 }}>Detected structure (the DOCX uses this layout and your edits below):</p>
+                      {layout.blocks.map((block) => renderStructuredBlock(block, page.pageNumber))}
+                    </div> : null}
+                    <label className="field"><span className="field-label">Proofread page {page.pageNumber}</span><textarea rows={8} value={page.text} readOnly={Boolean(pendingDocx?.downloadStarted || editBusy)} onChange={(event) => { void updatePageText(page.pageNumber, event.target.value); }} /></label>
+                  </div>
+                </div>
+              </div>;
+            })}
             <div className="form-actions"><button className="button button-primary" type="button" onClick={() => void exportDocx()} disabled={!hasText || docxBusy || busy || editBusy}>{docxBusy ? 'Preparing DOCX…' : docxActionLabel}</button></div>
             <p className="small muted">DOCX pricing is charged upfront: 1 credit per 10-page block. This document has {ocrPageCount} recognized page{ocrPageCount === 1 ? '' : 's'} ({ocrCreditCost} credit{ocrCreditCost === 1 ? '' : 's'}). An active Job-Search Pass or an owner-created email-access grant covers it.</p>
             {pendingDocx?.quote && !pendingDocx.authorization ? <div className="export-confirmation" role="group" aria-label="Confirm paid DOCX export">

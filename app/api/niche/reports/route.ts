@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api-error';
 import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
+import { enrichNicheInterestPayload } from '@/lib/server/niche-interest';
 import { nicheApiError } from '@/lib/server/niche-api';
 
 export const runtime = 'nodejs';
@@ -16,7 +17,8 @@ export async function GET(request: Request) {
     });
     if (error) throw error;
     if (!data) throw new ApiError('This Launch Report is locked or is not available to your account.', 409);
-    return Response.json(data, { headers: { 'Cache-Control': 'no-store' } });
+    const enriched = await enrichNicheInterestPayload(data);
+    return Response.json(enriched, { headers: { 'Cache-Control': 'no-store' } });
   } catch (caught) {
     return nicheApiError(caught);
   }

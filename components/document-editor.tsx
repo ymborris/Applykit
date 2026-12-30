@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AiSuggestion } from '@/components/ai-suggestion';
 import { Icon } from '@/components/icons';
 import { CvDocumentPreview } from '@/components/cv-document-preview';
+import { JobPostingPanel } from '@/components/job-posting-upload';
 import { createProfilePdf } from '@/lib/document-pdf';
 import { cvSampleProfile, profileHasContent } from '@/lib/cv-document';
 import { PaidExportButton } from '@/components/paid-export-button';
@@ -127,7 +128,11 @@ export function DocumentEditor({ mode }: { mode: 'cv' | 'cover-letter' }) {
           <strong>{item.name}</strong><small>{item.description}</small>
         </button>)}</div>
       </section> : null}
-      {mode === 'cv' ? <DocumentUploadPanel onAutoFill={autoFillFields} onApprove={approveImport} approvalStatus={importApproval} /> : null}
+      {mode === 'cv' ? <DocumentUploadPanel onAutoFill={autoFillFields} onApprove={approveImport} approvalStatus={importApproval} /> : <DocumentUploadPanel onAutoFill={autoFillFields} onApprove={approveImport} approvalStatus={importApproval} variant="cover-letter" />}
+      {mode === 'cover-letter' ? <JobPostingPanel onDetected={(candidates) => {
+        if (candidates.jobTitle) update('jobTitle', candidates.jobTitle);
+        if (candidates.company) update('company', candidates.company);
+      }} /> : null}
       <div className="grid-2 cv-editor-grid">
         <section className="card editor-card">
           <div className="card-heading-row">

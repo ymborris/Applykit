@@ -12,7 +12,12 @@ export function wordCount(value: string) {
 function requireWords(value: string, maximum: number, label: string) {
   const count = wordCount(value);
   if (!count) throw new StudentInputError(`Enter ${label} first.`);
-  if (count > maximum) throw new StudentInputError(`${label} is limited to ${maximum.toLocaleString('en-US')} words per check.`);
+  if (count > maximum) {
+    throw new StudentInputError(
+      `You have exceeded the free ${maximum.toLocaleString('en-US')}-word limit for this tool: your text has ${count.toLocaleString('en-US')} words. ` +
+      `Split the text and run it in parts to stay free, or open Pricing for credits and passes that cover the larger paid tools.`,
+    );
+  }
   return count;
 }
 
@@ -106,6 +111,23 @@ export function citationBibTeX(input: CitationInput) {
   return `@${type}{${key},\n  ${fields.join(',\n  ')}\n}`;
 }
 
+/** Deterministic RIS export mirroring citationBibTeX; same required fields. */
+export function citationRIS(input: CitationInput) {
+  requiredCitationFields(input);
+  const authors = input.authors.split(/;|\band\b/).map((author) => author.trim()).filter(Boolean);
+  const lines = [
+    'TY  - GEN',
+    ...authors.map((author) => `AU  - ${author}`),
+    `TI  - ${input.title.trim()}`,
+    `PY  - ${input.year.trim()}`,
+    `T2  - ${input.source.trim()}`,
+    ...(input.url?.trim() ? [`UR  - ${input.url.trim()}`] : []),
+    ...(input.accessedAt?.trim() ? [`DA  - ${input.accessedAt.trim()}`] : []),
+    'ER  - ',
+  ];
+  return lines.join('\n');
+}
+
 /** Deterministic extractive summary: frequent-word sentence scoring, no generation. */
 export function extractiveSummary(value: string, maximumSummaryWords = 250) {
   requireWords(value, 1200, 'An extractive summary');
@@ -171,7 +193,7 @@ export function plagiarismPreview(value: string): PlagiarismPreview {
   return {
     duplicateSentences,
     missingCitationFlags,
-    label: 'Quick preview — not a full report. Web similarity — not Turnitin-equivalent; paraphrased ideas may not be detected.',
+    label: 'Quick preview — not a full report. In-browser duplicate-sentence and citation-flag checks only; it does not search the web and is not Turnitin-equivalent.',
   };
 }
 

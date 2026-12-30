@@ -7,6 +7,7 @@ import { formatBytes } from '@/lib/image';
 import { PaidExportButton } from '@/components/paid-export-button';
 import { SellerResearch } from '@/components/seller-research';
 import { SellerAdditions, type SellerAdditionTab } from '@/components/seller-additions';
+import { SellerAiTools } from '@/components/seller-ai';
 import { ZipImagePreview } from '@/components/zip-image-preview';
 import {
   createListingImages,
@@ -16,7 +17,7 @@ import {
   type ListingOptions,
 } from '@/lib/seller-studio';
 
-type SellerTab = 'niche' | 'keywords' | 'listing' | 'mockup' | SellerAdditionTab;
+type SellerTab = 'niche' | 'keywords' | 'listing' | 'mockup' | 'ai' | SellerAdditionTab;
 type StudioResult = {
   blob: Blob;
   imageCount: number;
@@ -68,7 +69,7 @@ export function SellerStudio() {
   useEffect(() => {
     const params = new URLSearchParams(queryString);
     const requestedTab = params.get('tab');
-    if (['niche', 'keywords', 'listing', 'mockup', 'fees', 'audit', 'reviews', 'experiments'].includes(requestedTab ?? '')) setTab(requestedTab as SellerTab);
+    if (['niche', 'keywords', 'listing', 'mockup', 'ai', 'fees', 'audit', 'reviews', 'experiments'].includes(requestedTab ?? '')) setTab(requestedTab as SellerTab);
     setResearchPrefill({ keyword: params.get('keyword') ?? undefined, themes: params.get('themes') ?? undefined });
     setMockupIdea(params.get('idea') ?? '');
   }, [queryString]);
@@ -148,6 +149,7 @@ export function SellerStudio() {
     { id: 'audit', label: 'Listing audit' },
     { id: 'reviews', label: 'Review insights' },
     { id: 'experiments', label: 'A/B tracker' },
+    { id: 'ai', label: 'AI assists' },
   ];
 
   return (
@@ -174,6 +176,7 @@ export function SellerStudio() {
         <section className="card"><h2>Scene preview</h2>{previewUrl ? <div className="preview-wrap"><img src={previewUrl} alt="Generated mockup scene preview" /></div> : <div className="preview-wrap"><div className="preview-placeholder">Your local mockup preview will appear here.</div></div>}<div className="notice notice-primary" style={{ marginTop: 16 }}><strong>Review before publishing</strong><p className="small">Check the scene, product edges, colors, dimensions, and your rights to both images. ApplyKit does not claim marketplace compliance.</p></div></section>
       </div> : null}
       {['fees', 'audit', 'reviews', 'experiments'].includes(tab) ? <SellerAdditions tab={tab as SellerAdditionTab} /> : null}
+      {tab === 'ai' ? <SellerAiTools /> : null}
     </div>
   );
 }

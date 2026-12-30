@@ -1,3 +1,6 @@
+import type { NicheInterest } from '@/lib/niche-interest';
+export type { NicheInterest };
+
 export type NicheConstraints = {
   keyword: string;
   platform: string;
@@ -144,7 +147,13 @@ export type NicheReport = {
   platformComparison: PlatformChoice[];
   supplierComparison: SupplierOption[];
   badge: EvidenceBadge;
-  interest: { badge: EvidenceBadge; value: null; note: string };
+  /**
+   * Real first-party ApplyKit engagement counters (report unlocks, saved
+   * planner progress, custom research requests). `value` is populated only at
+   * the privacy threshold (n≥20, dated); below it the UI hides the panel
+   * entirely. Never fabricated — see lib/niche-interest.ts.
+   */
+  interest: NicheInterest;
 };
 
 /** The only niche body allowed in a logged-out teaser. */

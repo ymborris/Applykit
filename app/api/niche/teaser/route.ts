@@ -1,4 +1,5 @@
 import { buildTeaser, normalizeNicheConstraints } from '@/lib/server/niche-research';
+import { enrichNicheInterestPayload } from '@/lib/server/niche-interest';
 import { nicheApiError, readNicheJson } from '@/lib/server/niche-api';
 
 export const runtime = 'nodejs';
@@ -10,7 +11,10 @@ export async function POST(request: Request) {
     const body = await readNicheJson(request);
     const constraints = normalizeNicheConstraints(body.constraints ?? body);
     const teaser = buildTeaser(constraints);
-    return Response.json(teaser, { headers: { 'Cache-Control': 'no-store' } });
+    // Real first-party counters where the database can attribute them; below
+    // the n≥20 threshold every card keeps an empty interest panel (hidden).
+    const enriched = await enrichNicheInterestPayload(teaser);
+    return Response.json(enriched, { headers: { 'Cache-Control': 'no-store' } });
   } catch (caught) {
     return nicheApiError(caught);
   }

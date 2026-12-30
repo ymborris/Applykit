@@ -72,10 +72,12 @@ describe('passport numeric output checks', () => {
     expect(result.errors.join(' ')).toContain('Expected image/jpeg');
   });
 
-  it('does not treat a reference-only record as exportable', () => {
+  it('treats a reference-only record as tool-croppable with an information note, not a block', () => {
     const canada = photoSpecBySlug('canada-passport-online');
     if (!canada) throw new Error('Missing Canada test spec');
     const result = validatePhotoOutput(canada, { width: 1200, height: 1800, byteSize: 1000, type: 'image/jpeg' });
-    expect(result.errors.join(' ')).toContain('reference-only');
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(' ')).toContain('official-requirements reference');
+    expect(result.checks.join(' ')).toContain('published preset');
   });
 });

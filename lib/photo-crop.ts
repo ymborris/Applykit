@@ -12,6 +12,7 @@ import {
   photoSpecMinBytes,
   photoSpecOutputDimensions,
   photoSpecOutputFormat,
+  photoSpecToolPreset,
   type LaunchEnabledPhotoSpec,
 } from '@/lib/photo-specs';
 
@@ -65,11 +66,26 @@ export function validatePhotoOutput(spec: LaunchEnabledPhotoSpec, output: PhotoO
   const errors: string[] = [];
   const warnings: string[] = [];
   const checks: string[] = [];
-  if (!photoSpecCropEnabled(spec)) errors.push('This category is reference-only; crop and export are disabled.');
+  if (!photoSpecCropEnabled(spec)) {
+    // The free tool crops every launch-enabled record; strictness stays with
+    // the paid passport pack. Surface the reference status, never a block.
+    warnings.push('This category is published as an official-requirements reference. The export below is a browser-local convenience; review the official notes before submitting.');
+  }
   try {
-    photoSpecOutputDimensions(spec, { width: output.width, height: output.height });
+    if (photoSpecCropEnabled(spec)) {
+      photoSpecOutputDimensions(spec, { width: output.width, height: output.height });
+      if (spec.aspectRatio) checks.push(`Aspect ratio ${spec.aspectRatio} is preserved`);
+    } else {
+      const preset = photoSpecToolPreset(spec);
+      if (output.width < 1 || output.height < 1) throw new Error('Output dimensions must be positive whole pixels.');
+      const maxWidth = spec.digitalMaxWidthPx ?? Number.MAX_SAFE_INTEGER;
+      const maxHeight = spec.digitalMaxHeightPx ?? Number.MAX_SAFE_INTEGER;
+      if (output.width > maxWidth || output.height > maxHeight) {
+        throw new Error(`The exported ${output.width} × ${output.height} px file is above this category's published ${maxWidth === Number.MAX_SAFE_INTEGER ? 'size range' : `${maxWidth} × ${maxHeight} px`} ceiling.`);
+      }
+      checks.push(`Dimensions ${output.width} × ${output.height} px match the published preset (${preset.basis})`);
+    }
     checks.push(`Dimensions ${output.width} × ${output.height} px are within the verified limits`);
-    if (spec.aspectRatio) checks.push(`Aspect ratio ${spec.aspectRatio} is preserved`);
   } catch (caught) {
     errors.push(caught instanceof Error ? caught.message : 'Output dimensions are invalid.');
   }
@@ -86,10 +102,17 @@ export function validatePhotoOutput(spec: LaunchEnabledPhotoSpec, output: PhotoO
   if (!validByteSize) errors.push('Output file size is invalid.');
   const maxBytes = photoSpecMaxBytes(spec);
   const minBytes = photoSpecMinBytes(spec);
-  if (spec.maxFileSize !== undefined && maxBytes === undefined) errors.push('No explicit byte ceiling is recorded for this source file-size limit.');
+  const byteNote = !photoSpecCropEnabled(spec);
+  if (spec.maxFileSize !== undefined && maxBytes === undefined) {
+    if (byteNote) warnings.push('No explicit byte ceiling is recorded for this source file-size limit; the tool cannot enforce it.');
+    else errors.push('No explicit byte ceiling is recorded for this source file-size limit.');
+  }
   if (maxBytes !== undefined && output.byteSize > maxBytes) errors.push(`The exported file is ${output.byteSize} bytes, above the verified ${maxBytes}-byte ceiling.`);
   else if (maxBytes !== undefined && validByteSize) checks.push(`File size ${output.byteSize} bytes is no more than ${maxBytes} bytes`);
-  if (minBytes !== undefined && output.byteSize < minBytes) errors.push(`The exported file is ${output.byteSize} bytes, below the verified ${minBytes}-byte minimum.`);
+  if (spec.minFileSize !== undefined && minBytes === undefined) {
+    if (byteNote) warnings.push('No explicit byte minimum is recorded for this source file-size limit; the tool cannot enforce it.');
+    else errors.push('No explicit byte minimum is recorded for this source file-size limit.');
+  } else if (minBytes !== undefined && output.byteSize < minBytes) errors.push(`The exported file is ${output.byteSize} bytes, below the verified ${minBytes}-byte minimum.`);
   else if (minBytes !== undefined && validByteSize) checks.push(`File size ${output.byteSize} bytes is at least ${minBytes} bytes`);
   if (spec.maxCompressionRatio) warnings.push(`The compression ratio cannot be verified from dimensions and bytes alone; the source guidance is ${spec.maxCompressionRatio}:1 or less.`);
   return { errors, warnings, checks };
@@ -311,24 +334,50 @@ export async function estimatePhotoLandmarks(source: ImageSource): Promise<Photo
   }
 }
 
-/** Process one photo entirely in the browser; reference-only specs never reach canvas. */
+/** Resolve the export size for the free tool: strict ranges when verified, the published preset otherwise. */
+function resolveToolOutputDimensions(
+  spec: LaunchEnabledPhotoSpec,
+  requested?: { width: number; height: number },
+): { width: number; height: number } {
+  if (photoSpecCropEnabled(spec)) return photoSpecOutputDimensions(spec, requested);
+  const preset = photoSpecToolPreset(spec);
+  const width = requested?.width ?? preset.width;
+  const height = requested?.height ?? preset.height;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width * height > 16_000_000) {
+    throw new Error('Output dimensions must be positive whole pixels below 16 megapixels.');
+  }
+  const maxWidth = spec.digitalMaxWidthPx ?? Number.MAX_SAFE_INTEGER;
+  const maxHeight = spec.digitalMaxHeightPx ?? Number.MAX_SAFE_INTEGER;
+  if (width > maxWidth || height > maxHeight) {
+    throw new Error(`Choose dimensions from ${preset.width} × ${preset.height} up to ${maxWidth === Number.MAX_SAFE_INTEGER ? '16 megapixels' : `${maxWidth} × ${maxHeight}`} for this category.`);
+  }
+  return { width, height };
+}
+
+/** Process one photo entirely in the browser; every launch-enabled record is croppable. */
 export async function processPhotoForSpec(file: Blob, spec: LaunchEnabledPhotoSpec, options: PhotoProcessOptions = {}): Promise<PhotoProcessResult> {
-  if (!photoSpecCropEnabled(spec)) throw new Error('This category is reference-only. Crop and export are not enabled for its official requirements.');
+  if (!spec.launchEnabled) throw new Error('This photo record is not published.');
   const source = await loadImageFile(file);
   try {
     const sourceWidth = imageWidth(source); const sourceHeight = imageHeight(source);
     validateSourceDimensions(sourceWidth, sourceHeight);
-    const output = photoSpecOutputDimensions(spec, options.output);
+    const output = resolveToolOutputDimensions(spec, options.output);
     const aspect = output.width / output.height;
     let crop: PhotoCropFraction;
     let automatic = false;
     let landmarks: PhotoLandmarks | null | undefined = options.landmarks;
     if (options.automatic) {
       automatic = true;
-      landmarks ??= await estimatePhotoLandmarks(source);
-      if (!landmarks) throw new Error('I could not estimate the head position reliably. Use manual crop and adjust the rectangle yourself.');
-      const plan = planAutomaticPhotoCrop(sourceWidth, sourceHeight, landmarks, spec, options.output);
-      crop = fitPhotoCropToAspect(plan.crop, sourceWidth, sourceHeight, aspect);
+      if (!spec.headSizePercent || !spec.eyeLinePercentFromBottom) {
+        // No verified composition rules on this record: fill the preset frame
+        // instead of guessing head positions from them.
+        crop = centeredPhotoCrop(sourceWidth, sourceHeight, aspect);
+      } else {
+        landmarks ??= await estimatePhotoLandmarks(source);
+        if (!landmarks) throw new Error('I could not estimate the head position reliably. Use manual crop and adjust the rectangle yourself.');
+        const plan = planAutomaticPhotoCrop(sourceWidth, sourceHeight, landmarks, spec, options.output);
+        crop = fitPhotoCropToAspect(plan.crop, sourceWidth, sourceHeight, aspect);
+      }
     } else {
       crop = fitPhotoCropToAspect(options.crop ?? centeredPhotoCrop(sourceWidth, sourceHeight, aspect), sourceWidth, sourceHeight, aspect);
     }
@@ -341,7 +390,13 @@ export async function processPhotoForSpec(file: Blob, spec: LaunchEnabledPhotoSp
     if (!context) throw new Error('This browser could not create an image canvas.');
     context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
     context.drawImage(source, pixels.x, pixels.y, pixels.width, pixels.height, 0, 0, output.width, output.height);
-    const format = photoSpecOutputFormat(spec);
+    let format: 'image/jpeg' | 'image/png';
+    try {
+      format = photoSpecOutputFormat(spec);
+    } catch {
+      // Records without published digital formats (print-only pages) export as JPEG.
+      format = 'image/jpeg';
+    }
     const requestedQuality = options.quality ?? 0.9;
     if (!Number.isFinite(requestedQuality) || requestedQuality < 0.35 || requestedQuality > 1) throw new Error('Image quality must be between 35% and 100%.');
     const qualities = format === 'image/jpeg'

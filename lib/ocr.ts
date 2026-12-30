@@ -17,6 +17,8 @@ export type OcrPage = {
   blocks?: OcrBlock[];
   lines?: OcrLine[];
   words?: OcrWord[];
+  /** True when the proofreader rewrote this page's text (edits win over geometry). */
+  edited?: boolean;
 };
 
 export type OcrResult = {

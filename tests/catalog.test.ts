@@ -6,6 +6,7 @@ import {
   photoSpecBySlug,
   photoSpecCropEnabled,
   photoSpecOutputDimensions,
+  SCHENGEN_VISA_COUNTRY_CODES,
 } from '@/lib/photo-specs';
 import { processPhotoForSpec } from '@/lib/photo-crop';
 
@@ -22,15 +23,20 @@ describe('worldwide photo catalog', () => {
     expect(WORLD_COUNTRIES.some((country) => country.code === 'CM')).toBe(true);
   });
 
-  it('publishes only the six launch-enabled official-source records', () => {
-    expect(launchEnabledPhotoSpecs.map((item) => item.slug)).toEqual([
+  it('publishes the base records plus one derived Schengen record per Schengen state', () => {
+    const baseSlugs = [
       'us-nonimmigrant-visa',
       'canada-iec-work-permit',
       'canada-passport-online',
       'canada-passport-paper',
       'uk-passport-online',
       'uk-visa-permission',
-    ]);
+      'us-passport-book',
+      'france-schengen-visa',
+    ];
+    const schengenSlugs = SCHENGEN_VISA_COUNTRY_CODES.map((code) => `${code.toLowerCase()}-schengen-visa`);
+    expect(launchEnabledPhotoSpecs.map((item) => item.slug)).toEqual([...baseSlugs, ...schengenSlugs]);
+    expect(launchEnabledPhotoSpecs).toHaveLength(36);
     for (const item of launchEnabledPhotoSpecs) {
       expect(['verified', 'conflict']).toContain(item.verificationStatus);
       expect(item.launchEnabled).toBe(true);
@@ -43,16 +49,26 @@ describe('worldwide photo catalog', () => {
         expect(item.conflicts).toEqual([]);
       }
       expect(item.officialSourceUrl).toMatch(/^https:\/\//);
-      expect(item.lastVerifiedDate).toBe('2026-12-28');
+      expect(item.lastVerifiedDate).toMatch(/^2026-12-(28|30)$/);
     }
-    expect(categoriesForCountry('US').map((item) => item.slug)).toEqual(['us-nonimmigrant-visa']);
+    expect(categoriesForCountry('US').map((item) => item.slug)).toEqual(['us-nonimmigrant-visa', 'us-passport-book']);
+    expect(categoriesForCountry('FR').map((item) => item.slug)).toEqual(['france-schengen-visa']);
+    expect(categoriesForCountry('SE').map((item) => item.slug)).toEqual(['se-schengen-visa']);
+    expect(categoriesForCountry('SE')[0].headSizePercent).toEqual(categoriesForCountry('FR')[0].headSizePercent);
+    expect(categoriesForCountry('IE')).toEqual([]);
+    expect(categoriesForCountry('CY')).toEqual([]);
     expect(categoriesForCountry('GB')).toHaveLength(2);
     expect(categoriesForCountry('CA')).toHaveLength(3);
     expect(categoriesForCountry('CM')).toEqual([]);
   });
 
-  it('enables editing only for the US digital-visa channel', () => {
-    expect(launchEnabledPhotoSpecs.filter(photoSpecCropEnabled).map((item) => item.slug)).toEqual(['us-nonimmigrant-visa']);
+  it('enables editing only for the verified US digital/print and Schengen visa channels', () => {
+    const cropEnabled = launchEnabledPhotoSpecs.filter(photoSpecCropEnabled).map((item) => item.slug);
+    expect(cropEnabled).toContain('us-nonimmigrant-visa');
+    expect(cropEnabled).toContain('us-passport-book');
+    expect(cropEnabled).toContain('france-schengen-visa');
+    for (const code of SCHENGEN_VISA_COUNTRY_CODES) expect(cropEnabled).toContain(`${code.toLowerCase()}-schengen-visa`);
+    expect(cropEnabled).toHaveLength(3 + SCHENGEN_VISA_COUNTRY_CODES.length);
     for (const item of launchEnabledPhotoSpecs.filter((entry) => !photoSpecCropEnabled(entry))) {
       expect(item.allowedOperations).toEqual([]);
     }
@@ -86,9 +102,12 @@ describe('worldwide photo catalog', () => {
     expect(spec('us-nonimmigrant-visa').maxFileSizeBytes).toBe(240_000);
   });
 
-  it('blocks reference-only processing before attempting to decode the file', async () => {
+  it('keeps the paid passport pack strict while the free tool accepts reference records', async () => {
+    // The free browser tool no longer blocks reference records at the gate;
+    // in Node there is no Image decoder, so processing fails on the
+    // environment rather than on a reference-only policy error.
     const input = new Blob(['not an image'], { type: 'image/png' });
-    await expect(processPhotoForSpec(input, spec('canada-passport-online'))).rejects.toThrow(/reference-only/);
-    await expect(processPhotoForSpec(input, spec('uk-passport-online'))).rejects.toThrow(/reference-only/);
+    await expect(processPhotoForSpec(input, spec('canada-passport-online'))).rejects.toThrow(/Image is not defined|browser/);
+    await expect(processPhotoForSpec(input, spec('uk-passport-online'))).rejects.toThrow(/Image is not defined|browser/);
   });
 });

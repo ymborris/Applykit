@@ -1,3 +1,4 @@
+import { countryName } from '@/lib/countries';
 export type PhotoOperation = 'crop' | 'resize' | 'rotate' | 'backgroundReplacement' | 'retouch';
 
 export type PhotoRangeRule = {
@@ -85,7 +86,7 @@ const CA_PASSPORT_SOURCE = 'https://www.canada.ca/en/immigration-refugees-citize
 const UK_PASSPORT_SOURCE = 'https://www.gov.uk/photos-for-passports';
 const UK_VISA_SOURCE = 'https://www.gov.uk/guidance/how-to-take-a-photo-for-a-visa-application-or-permission';
 
-export const launchEnabledPhotoSpecs: LaunchEnabledPhotoSpec[] = [
+const basePhotoSpecs: LaunchEnabledPhotoSpec[] = [
   {
     slug: 'us-nonimmigrant-visa',
     countryCode: 'US',
@@ -299,7 +300,120 @@ export const launchEnabledPhotoSpecs: LaunchEnabledPhotoSpec[] = [
     sourceNotes: 'This is separate from the UK passport photo record and from other countries’ visa rules.',
     conflicts: ['The customer visa/permission page says the photo must not be altered by software or other means. HM Passport Office examiner guidance version 51, §3.15, can accept some digitally edited photos when likeness is preserved. This is not permission for a customer export; the conflict blocks cropping, resizing, filters, background replacement, retouching, and AI editing.'],
   },
+  {
+    slug: 'us-passport-book',
+    countryCode: 'US',
+    categoryLabel: 'U.S. passport book — paper application photo (DS-11/DS-82)',
+    documentChannel: 'paper_print',
+    verificationStatus: 'verified',
+    launchEnabled: true,
+    officialSourceUrl: 'https://travel.state.gov/content/travel/en/passports/how-apply/photos.html',
+    additionalSourceUrls: [US_PHOTO_SOURCE],
+    sourceTitle: 'U.S. Department of State — Passport Photos (paper applications)',
+    sourceModifiedDate: '2026-12-15',
+    lastVerifiedDate: '2026-12-30',
+    printWidthMm: 51,
+    printHeightMm: 51,
+    printWidthIn: 2,
+    printHeightIn: 2,
+    printPaperRules: 'Printed on matte or glossy photo-quality paper. Photocopies and digitally scanned prints are not accepted.',
+    digitalMinWidthPx: 600,
+    digitalMinHeightPx: 600,
+    digitalMaxWidthPx: 1200,
+    digitalMaxHeightPx: 1200,
+    aspectRatio: '1:1',
+    orientation: 'square',
+    allowedFormats: ['JPEG'],
+    scanDpi: 300,
+    digitalColour: 'Colour, clear and in focus',
+    headSizeMillimetres: { min: 25, max: 35, definition: 'Bottom of chin to top of head (including hair), as printed: 1–1 3/8 inches.' },
+    backgroundColour: 'Plain white or off-white, free of shadows, texture, or objects',
+    copiesRequired: 'One photograph submitted with the paper application.',
+    recencyLimit: 'Taken within the last 6 months and reflecting current appearance.',
+    glassesRules: 'Eyeglasses are not allowed. Medical exceptions require a signed note from a doctor with the application.',
+    headCoveringRules: 'Hats or head coverings are not allowed except for daily-worn religious attire (signed statement) or medical purposes (signed doctor\u2019s statement); the full face must stay visible with no shadows.',
+    professionalPhotographerRequired: false,
+    originalUnalteredRequired: true,
+    diyPhotoPermitted: true,
+    backgroundReplacementPermitted: false,
+    allowedOperations: ['crop', 'resize'],
+    channelNote: 'Geometric framing only: crop/resize produce the required 2 × 2 inch print format, mirroring the State Department\u2019s own crop tool. Appearance-changing enhancement, filters, retouching, background replacement, or AI edits make the photo unacceptable.',
+    sourceNotes: 'Printed rule 1–1 3/8 inches (25–35 mm) chin to crown is consistent across the passport photo page and the DS-11 instructions. The 600–1200 px square output envelope is ApplyKit’s render range for the 2-inch square at 300–600 DPI, matching the State Department’s documented digital image range; it is a rendering envelope, not an official digital-submission rule. The separate online-renewal digital route has different file rules (54 KB–10 MB upload, in-application crop) and is not covered by this preset.',
+    conflicts: [],
+    excludedConflicts: ['The State Department prohibits digital alteration of the photo; this preset enables only the same geometric crop/resize the Department\u2019s own tool performs, and ApplyKit applies no enhancement or background replacement.'],
+  },
+  {
+    slug: 'france-schengen-visa',
+    countryCode: 'FR',
+    categoryLabel: 'France / Schengen short-stay visa — ICAO photograph (application file)',
+    documentChannel: 'paper_print',
+    verificationStatus: 'verified',
+    launchEnabled: true,
+    officialSourceUrl: 'https://france-visas.gouv.fr/documents/d/france-visas/iso_iec_fv_visa_photograph_requirements_en',
+    sourceTitle: 'France-Visas — Schengen visa photograph instructions (official photograph quality sheet)',
+    lastVerifiedDate: '2026-12-30',
+    printWidthMm: 35,
+    printHeightMm: 45,
+    printWidthIn: 1.38,
+    printHeightIn: 1.77,
+    printPaperRules: 'Printed on high-quality photo paper at high resolution and included in the application file presented at the consulate or visa application centre.',
+    digitalMinWidthPx: 413,
+    digitalMinHeightPx: 531,
+    digitalMaxWidthPx: 826,
+    digitalMaxHeightPx: 1062,
+    aspectRatio: '7:9',
+    orientation: 'portrait',
+    allowedFormats: ['JPEG'],
+    scanDpi: 300,
+    digitalColour: 'Colour, in sharp focus and clear, natural skin tones',
+    headSizePercent: { min: 70, max: 80, definition: 'Close-up of the head and top of shoulders; the face takes up 70–80% of the photograph.' },
+    backgroundColour: 'Plain light-coloured, taken with uniform lighting, no shadows or flash reflections on the face, no red eye',
+    copiesRequired: 'Two recent ICAO-format ID photos are listed in the France-Visas application file; always follow the checklist of your application centre (e.g. TLScontact) for the exact count and format.',
+    recencyLimit: 'No more than 6 months old and a true likeness on the day of application and collection.',
+    glassesRules: 'Allowed only if the eyes remain clearly visible: no flash reflection on the lenses, no tinted lenses, frames must not cover any part of the eyes; lighter frames are recommended.',
+    headCoveringRules: 'Not permitted except for religious reasons; the facial features from the bottom of the chin to the top of the forehead and both edges of the face must be clearly shown.',
+    professionalPhotographerRequired: false,
+    originalUnalteredRequired: 'unknown',
+    diyPhotoPermitted: true,
+    backgroundReplacementPermitted: false,
+    allowedOperations: ['crop', 'resize'],
+    channelNote: 'Geometric framing only: crop/resize produce the required print format. The official sheet rejects unnatural skin tones and altered images, so no retouching, beautification, or background replacement is performed. The centre and consulate make the final acceptance decision.',
+    sourceNotes: 'The official France-Visas photograph sheet bounds the width at 35–40 mm and enforces the 70–80% face rule; it states no explicit height. ApplyKit uses the standard 35 × 45 mm ICAO print, inside the official width range, with the 70–80% face rule as the enforced metric. The 413 × 531 to 826 × 1062 px output envelope is ApplyKit’s render range for the 35 × 45 mm print at 300–600 DPI — a rendering envelope, not an official digital-submission rule.',
+    conflicts: [],
+    excludedConflicts: ['Application-centre checklists (e.g. TLScontact France centres) commonly specify 3.5 × 4.5 cm on a plain background; that centre wording is a subset of the official France-Visas sheet and is listed here for clarity, not as a separate authority.'],
+  },
 ];
+
+/**
+ * Schengen visa states issue the uniform short-stay visa under the harmonised
+ * ICAO photograph standard. France-Visas publishes the official "Schengen visa
+ * photograph instructions" sheet, so the verified France preset is the source
+ * template for every Schengen state: same 35 × 45 mm ICAO print, same 70–80%
+ * face rule, same geometric crop/resize allowance. Each derived record keeps
+ * the official France-Visas sheet as its source and directs the applicant to
+ * their own consulate or application centre checklist for count and format.
+ * Ireland and Cyprus are not in the Schengen area and are deliberately absent.
+ */
+export const SCHENGEN_VISA_COUNTRY_CODES = [
+  'AT', 'BE', 'BG', 'HR', 'CZ', 'DK', 'EE', 'FI', 'DE', 'GR',
+  'HU', 'IS', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO',
+  'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'CH',
+] as const;
+
+const franceSchengenTemplate = basePhotoSpecs.find((spec) => spec.slug === 'france-schengen-visa');
+
+const schengenPhotoSpecs: LaunchEnabledPhotoSpec[] = franceSchengenTemplate
+  ? SCHENGEN_VISA_COUNTRY_CODES.map((countryCode): LaunchEnabledPhotoSpec => ({
+      ...franceSchengenTemplate,
+      slug: `${countryCode.toLowerCase()}-schengen-visa`,
+      countryCode,
+      categoryLabel: `${countryName(countryCode)} — Schengen short-stay visa — ICAO photograph (application file)`,
+      channelNote: 'Geometric framing only: crop/resize produce the required print format. Schengen states apply the harmonised ICAO photograph standard to the uniform short-stay visa; your consulate or application centre (for example TLScontact or VFS Global) remains authoritative for the exact number of photos, centre-specific wording, and final acceptance. No retouching, beautification, or background replacement is performed.',
+      sourceNotes: `${franceSchengenTemplate.sourceNotes} France-Visas publishes the harmonised Schengen photograph instructions that every Schengen state applies to the uniform visa; this record applies that sheet to ${countryName(countryCode)}.`,
+    }))
+  : [];
+
+export const launchEnabledPhotoSpecs: LaunchEnabledPhotoSpec[] = [...basePhotoSpecs, ...schengenPhotoSpecs];
 
 export function categoriesForCountry(countryCode: string): LaunchEnabledPhotoSpec[] {
   return launchEnabledPhotoSpecs.filter((spec) => spec.countryCode === countryCode);
@@ -322,6 +436,90 @@ export function photoSpecCropEnabled(spec: LaunchEnabledPhotoSpec): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * Output preset for the free browser crop tool. Unlike photoSpecCropEnabled —
+ * which keeps the paid passport-pack contract strict — every launch-enabled
+ * record, including official-requirements reference pages, gets a usable
+ * target aspect and pixel size derived from its own published values.
+ */
+export type PhotoToolPreset = {
+  width: number;
+  height: number;
+  aspect: number;
+  /** Where the pixel target came from, shown in the tool. */
+  basis: string;
+};
+
+export function photoSpecToolPreset(spec: LaunchEnabledPhotoSpec): PhotoToolPreset {
+  if (!spec.launchEnabled) throw new Error('This photo record is not published.');
+  if (spec.digitalExactWidthPx !== undefined && spec.digitalExactHeightPx !== undefined) {
+    return {
+      width: spec.digitalExactWidthPx,
+      height: spec.digitalExactHeightPx,
+      aspect: spec.digitalExactWidthPx / spec.digitalExactHeightPx,
+      basis: `exact official digital size ${spec.digitalExactWidthPx} × ${spec.digitalExactHeightPx} px`,
+    };
+  }
+  if (spec.digitalMinWidthPx !== undefined && spec.digitalMinHeightPx !== undefined) {
+    return {
+      width: spec.digitalMinWidthPx,
+      height: spec.digitalMinHeightPx,
+      aspect: spec.digitalMinWidthPx / spec.digitalMinHeightPx,
+      basis: `official digital minimum ${spec.digitalMinWidthPx} × ${spec.digitalMinHeightPx} px`,
+    };
+  }
+  if (spec.printWidthMm !== undefined && spec.printHeightMm !== undefined) {
+    const width = Math.round(spec.printWidthMm / 25.4 * 300);
+    const height = Math.round(spec.printHeightMm / 25.4 * 300);
+    return {
+      width,
+      height,
+      aspect: spec.printWidthMm / spec.printHeightMm,
+      basis: `official print size ${spec.printWidthMm} × ${spec.printHeightMm} mm at 300 dpi (${width} × ${height} px)`,
+    };
+  }
+  throw new Error('This photo record has no published output size to fill from.');
+}
+
+/** Millimetre target shown next to the pixel inputs; 300 dpi when the record publishes only pixels. */
+export function photoSpecToolMillimetres(spec: LaunchEnabledPhotoSpec): { widthMm: number; heightMm: number; source: string } {
+  const preset = photoSpecToolPreset(spec);
+  if (spec.printWidthMm !== undefined && spec.printHeightMm !== undefined) {
+    return { widthMm: spec.printWidthMm, heightMm: spec.printHeightMm, source: 'official print size' };
+  }
+  return {
+    widthMm: Math.round(preset.width / 300 * 25.4 * 10) / 10,
+    heightMm: Math.round(preset.height / 300 * 25.4 * 10) / 10,
+    source: `${preset.width} × ${preset.height} px at 300 dpi`,
+  };
+}
+
+/**
+ * Informational notes for records whose official rules sit in tension with
+ * browser cropping. Founder direction: show these under the result — never
+ * block cropping. The paid passport-pack contract remains strict separately.
+ */
+export function photoSpecToolCropNotice(spec: LaunchEnabledPhotoSpec): string[] {
+  const notes: string[] = [];
+  if (photoSpecCropEnabled(spec)) return notes;
+  if (spec.verificationStatus === 'conflict' && spec.conflicts?.length) {
+    for (const conflict of spec.conflicts) notes.push(`Official-source conflict: ${conflict}`);
+  }
+  if (spec.originalUnalteredRequired === true) {
+    notes.push('The official guidance requires an original, unaltered file. A crop changes the file, so review the official instructions and consider taking a fresh, correctly framed photo instead.');
+  }
+  if (spec.professionalPhotographerRequired === true) {
+    notes.push('The official guidance expects a commercial photographer or studio print (for example, professionally printed photographic paper). Use this crop for sizing reference and have the final photo produced per the official rules.');
+  }
+  if (spec.diyPhotoPermitted === false && spec.professionalPhotographerRequired !== true) {
+    notes.push('The official guidance does not permit self-taken photos for this category; have the final photo produced per the official rules.');
+  }
+  if (!notes.length) {
+    notes.push('This record is published as an official-requirements reference. The crop tool remains available; verify the result against the official source before submitting.');
+  }
+  return notes;
 }
 
 export function photoSpecAspectRatio(spec: LaunchEnabledPhotoSpec): number | undefined {

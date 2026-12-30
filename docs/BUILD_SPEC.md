@@ -20,13 +20,13 @@
 
 **Provider framework implementation — 2026-12-28:** The server-only payment and email frameworks include provider interfaces, no-network mock implementations, PayPal Orders API sandbox/live REST adapters with explicit live gates, native PayPal webhook verification, and a Resend REST adapter with an explicit real-send gate. Checkout, capture, purchase management, native webhook, and authenticated receipt routes now invoke the frameworks. Migration `20261228000005_provider_checkout` is applied to ApplyKit only and adds provider references and receipt tracking without seeding paid prices. Live PayPal still requires production mode, explicit approval, live credentials, and an approved paid catalog; real Resend delivery requires explicit opt-in. No PayPal/Resend credentials or production deployment configuration are included.
 
-**PayPal sandbox-first amendment — 2026-12-28:** The founder approved exactly four USD products for PayPal sandbox one-time orders: `credits_single` ($2.99, 1 credit), `credits_starter` ($4.99, 5 credits), `credits_creator` ($14.99, 20 credits), and `job_search_pass_30d` ($7.99, 30 days, no auto-renew). PDF/Image Plus and Seller Pro remain inactive anchors with no checkout. Job Search Pass scope is passport downloads, individual AI background downloads, OCR DOCX, CV/cover-letter downloads, and the combined CV + cover-letter ZIP. The ZIP contains only those same two documents: it costs 2 credits total without a Pass (1 per document) and 0 extra with an active Pass; credits remain the universal fallback for other paid outputs. Local migrations `20261228000010_paypal_sandbox_first.sql` and `20261228000011_live_payments_and_document_credits.sql` implement this scope and keep live checkout locked pending owner approval and verified production configuration. They have not been pushed or applied remotely.
+**PayPal sandbox-first amendment — 2026-12-28, extended to the final six-SKU catalog:** the founder's sandbox approval originally covered four USD one-time products (`credits_single` $2.99/1 credit, `credits_starter` $4.99/5 credits, `credits_creator` $14.99/20 credits, `job_search_pass_30d` $7.99/30 days, no auto-renew) and was extended with `student_pass_90d` ($14.99/90 days) and `all_access_pass_90d` ($24.99/90 days), which the database seeds, migrations, and checkout code now treat as the final six sellable SKUs. PDF/Image Plus and Seller Pro remain inactive price anchors with no checkout. Job Search Pass scope is passport downloads, individual AI background downloads, OCR DOCX, CV/cover-letter downloads, and the combined CV + cover-letter ZIP. The ZIP contains only those same two documents: it costs 2 credits total without a Pass (1 per document) and 0 extra with an active Pass; credits remain the universal fallback for other paid outputs. Local migrations `20261228000010_paypal_sandbox_first.sql` and `20261228000011_live_payments_and_document_credits.sql` implement this scope and keep live checkout locked pending owner approval and verified production configuration. They have not been pushed or applied remotely.
 
 ## Local implementation progress — 2026-12-28
 
 This is an implementation-status note, not a production approval or a waiver of any Phase 0 gate.
 
-- **Phase 1 local scaffold:** browser-local CV/cover-letter PDFs, application bundles, image/PDF utilities, worldwide country reference with unverified crop/export disabled, optional Supabase auth/account/admin/billing scaffolding, and sandbox purchase flows. The photo catalog now contains six launch-enabled official-source records: one editable US DS-160/DS-1648 digital preset and five reference-only Canada/UK channel records. UK customer/examiner conflicts remain visible and block editing.
+- **Phase 1 local scaffold:** browser-local CV/cover-letter PDFs, application bundles, image/PDF utilities, worldwide country reference with unverified crop/export disabled, optional Supabase auth/account/admin/billing scaffolding, and sandbox purchase flows. The photo catalog contains 36 launch-enabled official-source records: the editable US DS-160/DS-1648 digital preset, the editable U.S. passport book paper preset (added 2026-12-30, travel.state.gov), the France/Schengen visa ICAO print preset (added 2026-12-30, france-visas.gouv.fr), and 28 derived per-country Schengen visa records generated from the same official harmonised sheet for every Schengen visa-issuing state (`SCHENGEN_VISA_COUNTRY_CODES`, at/be/bg/hr/cz/dk/ee/fi/de/gr/hu/is/it/lv/li/lt/lu/mt/nl/no/pl/pt/ro/sk/si/es/se/ch) so the auto-crop works for the whole Schengen list instead of showing "Requirements being verified"; plus five reference-only Canada/UK channel records. Ireland and Cyprus are deliberately absent (not Schengen states). Each derived record names the applicant's own consulate/application centre as authoritative for count, centre wording, and final acceptance. UK customer/examiner conflicts remain visible and block editing. Migration `20261228000020_schengen_visa_specs.sql` seeds the derived rows (insert-only). A Cameroon passport record was requested but NOT added: no official Cameroonian government photo-specification page exists to cite, and ApplyKit never ships unverified requirements — it can be added the day an official source is identified.
 - **Phase 2 local tools:** PDF text, simple DOCX, PNG-page ZIP, English OCR with pinned local Tesseract assets, heuristic scanned-page detection, structured OCR layout/proofreading, page-block-priced DOCX authorization, free local visual-crop previews and reviewed DOCX export (no standalone visual ZIP), deterministic ATS keyword review, mounted Niche Finder/Seller Keyword Research, and Seller Studio exact-size listing packs plus user-owned mockup compositing. Manual solid-color removal and uniform-border auto-crop are browser-local; no AI subject-removal model is claimed.
 - **Phase 3 local tools:** browser-local application tracker with CSV export, AES-256 PDF password protection with advisory reader permissions, visible signature stamps, and Brand Kit JSON/CSS/logo/favicon/asset ZIP export. Visible stamps are not cryptographic digital signatures; certificate-backed signing and any public API remain unimplemented.
 - **Phase 4 local tools:** PDF rotate/organize/rearrange/watermark/page-number workflows and permanent image-only redaction; numeric/box/highlight image crop, custom-aspect and custom-angle rotation, and batch resize/crop/convert/rotate ZIP export. Redaction flattens every page and does not modify the source. These are browser-local utilities, not server processing APIs.
@@ -404,17 +404,39 @@ Application tracker and Seller Studio records are added in their later phases.
 
 ## 8. Payments, credits, and preview monetization
 
-### 8.1 Product hypotheses — not final prices
+### 8.1 Final six-SKU pricing (single source: `src/lib/pricing.ts`)
 
-- Free, useful watermarked/low-resolution preview with unlimited tries; full download requires a credit or an active entitled pass.
-- Hypothesis: one full photo download = one credit at approximately **$4.99**.
-- Hypothesis: a four-credit pack at approximately **$9.99**.
-- Ordinary credits **never expire**.
-- No first-download-free or bundle-discount experiment is enabled; the approved per-document and two-document bundle charges are the current rule.
-- Hypothesis: 30-day Job-Search Pass at approximately **$9.99**, unlocking Job Hunt and document tools during an episodic search. Pass expiry is separate from permanent credits.
-- Seller Pro later: hypothesis **$19–24/month**.
-- A $9/month consumer subscription is considered only after retention data proves it is needed.
-- Free/generous PDF utilities, compressor, and other zero-marginal-cost tools drive traffic and email capture.
+The static catalog `PRICING_PRODUCTS` in `src/lib/pricing.ts` is the single
+source for prices, credits, durations, and sort order; server validation,
+migrations, and UI read it, and the database remains authoritative for actual
+activation and owner approval (rows start inactive/draft). `/pricing` renders
+only the six sellable SKUs, gated by the unified database status fields
+(`active`, `catalog_status`, `approved_at`) through `isProductBuyable` /
+`hasFounderApproval` — no anchor rows, price matrix, or checkout jargon.
+
+| Code | Product | Price | Grants | Pass type |
+| --- | --- | --- | --- | --- |
+| `credits_single` | Single credit | $2.99 | 1 credit, never expires | — |
+| `credits_starter` | Starter credit pack | $4.99 | 5 credits, never expire | — |
+| `credits_creator` | Creator credit pack | $14.99 | 20 credits, never expire | — |
+| `job_search_pass_30d` | Job Search Pass | $7.99 / 30 days | in-scope job tools | `job-search-pass` |
+| `student_pass_90d` | Student Pass | $14.99 / 90 days | in-scope student tools | `student-pass` |
+| `all_access_pass_90d` | General / All Access | $24.99 / 90 days | in-scope general tools | `general-pass` |
+
+Inactive price anchors (never checkout-exposed): PDF/Image Plus monthly
+$4.99 / yearly $39.00 and Seller Pro monthly $12.99 / yearly $99.00. The
+sandbox mock catalog mirrors exactly the six sellable SKUs at zero price.
+Credits are the universal fallback when a pass cap is exhausted. All prices
+one-time; passes never auto-renew.
+
+**Owner-unlimited rule:** a confirmed owner (`admins.role = 'owner'` with a
+confirmed email) holds zero-charge access to every implemented tool in
+`owner_tool_catalog` — 23 tools including all Phase 3 AI units — through
+`authorizationType: 'free'` reservations. This is **not** a credit grant: no
+ledger rows are written, the welcome credit stays untouched, and no fake
+balances are created. Provider activation gates (measured-cost spike,
+evidence, budget) still apply to owners; owner access never simulates an
+output the platform cannot produce.
 
 ### 8.2 Payment processor gate
 
@@ -634,3 +656,303 @@ The original estimate of 3–6 weeks part-time to the Phase 1 MVP is a planning 
 - Remaining Phase 0 execution gates are official-source conflict resolution, the model quality/license benchmark, payment/KYC, DNS/trademark checks, Supabase owner bootstrap and Netlify preview/quota checks, hosting actuals/reset/snapshot decisions, pricing choices, and explicit production MVP approval.
 
 This specification update does not itself authorize production MVP scaffolding, a production deploy, a domain purchase, a payment account, or any MarketLift change. The separate 2026-12-28 decisions authorize only the local Next.js scaffold and the separate ApplyKit Supabase project described above.
+
+## 16. Phase 2 addendum — CV template regional research (2026-12-28)
+
+Founder order: 12 genuinely different templates built on real regional
+conventions. Research summary (public career-guidance sources reviewed
+2026-12-28: international CV-format guides, Europass instruction documents,
+UK/US government-adjacent career guidance):
+
+- **Canada (resume, not CV).** US Letter paper; 1–2 pages; no photo, age,
+  date of birth, or marital status (human-rights codes); distinctive
+  **Core Competencies** block — a two-column keyword grid near the top;
+  concise, skills-forward, reverse-chronological experience.
+  → `canadian-cv` (`competency` layout, Letter, sans, green accent).
+- **United States (ATS resume).** Single column, standard headings
+  (Experience / Education / Skills), plain fonts, no tables/text boxes/multi-
+  column that scramble parsers; no photo and **no objective statement**;
+  achievement bullets; one page early-career.
+  → `american-cv` (`ats` layout, Letter, sans, navy accent).
+- **United Kingdom (CV).** Two A4 pages; opens with a **personal statement**
+  (3–5 lines) rather than an objective; no photo, no date of birth; serif
+  conventions are common in traditional sectors; understated tone.
+  → `editorial-cv` (`statement` layout, A4, serif, navy accent).
+- **Europe / Europass-style.** Fixed structure: personal-information table,
+  Work experience, Education and training, Skills and competences; dated
+  entries; the CEFR language self-assessment grid is a Europass signature.
+  ApplyKit renders the structured tables from user-provided data only — there
+  is no language field in the Phase 2 profile, so the CEFR grid is **not
+  simulated** (no invented content); a future profile extension can add it.
+  → `european-cv` (`europass` layout, A4, sans, blue accent).
+- The remaining eight designs (timeline, sidebar, bold, clean, executive,
+  classic serif, compact grid, minimal) are international style variants with
+  one layout each, so every preview renders a distinct document.
+
+Implementation notes: PDFs render per-layout (serif designs use standard
+Times faces for WinAnsi-safe text and fall back to the embedded sans face for
+Unicode so no character is dropped). Original template IDs are kept so
+profiles saved by earlier versions remain usable. Regional names describe
+visual conventions, not official rules; no photo is rendered anywhere because
+the ApplyKit profile has no photo field (matching US/UK/CA conventions).
+
+### 16.1 Phase 2 decisions recorded 2026-12-28 (plagiarism preview; niche interest)
+
+- **Plagiarism preview (free, stays free).** The free preview is fully
+  deterministic and browser-local: normalized duplicate-sentence detection and
+  basic missing-citation heuristics (requires ≥3,000 words). It works without
+  any provider, so it remains free as-is. Copy now says exactly what it does —
+  in-browser checks only, **no web search**, not Turnitin-equivalent, no
+  similarity percentage, no AI-detector claim. Phase 3 provider work must add:
+  real web-similarity lookup (quoted-phrase search across indexed pages),
+  server-side rate limiting and the cost/margin tariff, and an explicit
+  not-Turnitin label on the paid report.
+- **Niche Finder "ApplyKit user interest".** The dead "Not connected" card is
+  removed. The panel now renders only from real first-party counters
+  (`niche_launch_reports.report` bodies attributing unlocks, saved
+  `niche_planner_progress`, and `niche_custom_requests` attributed through the
+  stored report key). Aggregates display only at n≥20, labelled with the
+  sample size, its searches/saves/unlocks split, and the count date; below the
+  threshold the panel is hidden entirely. Any database failure yields zero
+  counters and a hidden panel — demand figures are never invented.
+
+## 17. Phase 3 addendum — measured-cost AI spike table (2026-12-28)
+
+Method: cheapest viable provider per feature, **published list pricing first**;
+live samples are permitted only when a provider key already exists in the
+environment.
+
+**Founder correction (2026-12-28): all AI provider keys ARE configured in the
+Netlify deployment runtime.** The workspace `.env.local` intentionally holds
+only the public Supabase pair — it is not evidence about production. Record the
+status as: **keys configured in Netlify; live spike pending preview deploy.**
+The published-price figures below remain estimates until the tiny post-deploy
+samples are measured; the database activation gate (`set_ai_unit_control`)
+still requires the measured cost, `cost_spike_passed` evidence, and a positive
+budget through `/admin`, so AI units stay locked until the live spike — nothing
+was re-locked or unlocked by this correction. Tariff rule (unchanged): 1 credit
+if measured ≤ $0.35, 2 credits if $0.36–$0.75.
+
+**Live spike procedure (immediately after the preview deploy):** run one tiny
+sample per AI feature through the deployed endpoint (`POST /api/ai/generate`
+with a short text; translate and plagiarism through their own endpoints), read
+the provider usage figures and the recorded `provider_unit_usage` cost estimate
+from the response/DB, and enter the exact measured $/unit plus a positive unit
+budget in `/admin` AI controls. Activation evidence entered by the founder per
+unit: **measured cost ($, e.g. `0.0012`) + unit budget ($, e.g. `5`) + the
+Activate button** (the control stores `cost_spike_passed = 'true'`
+automatically); **Translate additionally requires ticking "layout sample
+reviewed"** (stores `layout_sample_reviewed = 'true'`). Measured figures are
+then appended to this table. `/admin` AI controls show per-provider
+"key configured: yes/no" (presence status only — key values are never
+displayed), served by the owner-gated `GET /api/ai/provider-status`.
+
+| Feature (unit) | Provider (cheapest viable) | Basis | Est. $/unit | Tariff | Pass coverage |
+| --- | --- | --- | --- | --- | --- |
+| Translation per 10k-char block (`translate_block`) | Microsoft Translator ($10/1M chars) or Google Translate v2 ($20/1M chars) | published list price | $0.10–0.20 per block | 1 cr | Job 6, Student 10, General 20 blocks/period (seeded caps) |
+| AI essay (`ai-essay`) | Gemini 2.5 Flash-Lite ($0.10 in / $0.40 out per 1M tok); GPT-OSS-20B on Groq ($0.075/$0.30) similar | published price; ~2.7k in + 1.3k out tokens | ~$0.001 | 1 cr | Student 15, General 20 essays/period |
+| AI summary (`ai-summary`) | same, ~6.8k in + 0.3k out | published price | ~$0.001 | 1 cr | Student/General combined 30 gens |
+| AI flashcards (`ai-flashcards`) | same, ~6.8k in + 0.9k out | published price | ~$0.001 | 1 cr | Student/General combined 30 gens |
+| AI practice test (`ai-practice-test`) | same, ~6.8k in + 0.9k out | published price | ~$0.001 | 1 cr | Student/General combined 30 gens |
+| Paraphraser full (`paraphraser`) | same, ~1.4k in + 1.4k out | published price | ~$0.001 (free 125-word preview ~$0.0001, budget-counted) | 1 cr | Student 15, General combined 50 |
+| Advanced grammar (`advanced-grammar`) | same, ~2.7k in + 2.7k out | published price | ~$0.0014 | 1 cr | Job 10, Student 30, General 50 |
+| Full plagiarism report (`plagiarism-report`) | Serper.dev quoted-phrase search ($1.00/1k queries, Starter pack) + LLM synthesis of verbatim findings | published price; ~40 queries + small synthesis | ~$0.041 | 1 cr | Student 15, General 20 reports |
+| Keyword research assistant (`seller-keyword-ai`) | Gemini 2.5 Flash-Lite / Groq | published price; ~1k in + 0.6k out | ~$0.0004 | 1 cr | Seller Pro / General Pass |
+| Listing improver (`listing-improver`) | same, ~1.4k in + 0.9k out | published price | ~$0.0006 | 1 cr | Seller Pro / General Pass |
+| Review insights AI (`review-insights-ai`) | same, ~1.4k in + 0.7k out | published price | ~$0.0006 | 1 cr | Seller Pro / General Pass |
+
+Estimated provider spend per credit sold ($2.99 single credit): ≤ ~4% on the
+heaviest text unit, ~1.4% on the plagiarism report — consistent with the
+~90% margin hypothesis. Numbers are estimates, not measurements; the live
+sample step (per feature: 1–3 calls, < $0.05 total) must be run and recorded
+in `/admin` before activation.
+
+**Global monthly AI budget (kill-switch): default $25 per calendar month**
+(`ai_budget_settings`, founder-editable in `/admin`, shown in the admin UI).
+Spend accounting sums `provider_unit_usage` estimates + `translate_block_jobs`
+estimates + `ai_text_previews` across all units for the current month; when the
+cap would be exceeded, the claim raises `monthly AI budget reached` and the
+route converts it into the free deterministic fallback — never a hard denial.
+
+### 17.1 Enforcement path (implemented this phase)
+
+- Quote/authorize: `assert_provider_unit_active` (or `assert_translate_block_active`)
+  gates every provider tool — active status, passed spike, evidence, positive
+  per-unit budget, scope availability, and the recomputed 1/2-credit tariff.
+- Reserve-before-call: the standard download reservation (credit/pass/owner)
+  happens first; `claim_ai_generation` then locks the global budget row, sums
+  month spend, and delegates to `claim_provider_unit_usage` (per-unit budget +
+  download binding + idempotency by download ID).
+- Reverse-on-failure: any provider failure releases `provider_unit_usage` and
+  the download reservation, mirroring the Translate flow; a lost response is
+  reconciled by the existing paid-export retry path.
+- Exact-input cache: `ai_generation_cache` keyed `unit + sha256(normalized
+  input)`; hits return without a provider call or new budget spend (the paid
+  deliverable is unchanged). Source text is never persisted — only the hash.
+- Account gating + rate limits: all AI endpoints require a confirmed session;
+  12 paid generations per user per rolling hour (route-side count of
+  `provider_unit_usage`); free paraphrase previews 5/hour via
+  `claim_ai_text_preview`, budget-counted at $0.01 estimate.
+- Cache-hit charging: a cached exact input serves instantly and still completes
+  the paid export normally; only the provider cost (not the user price) is saved.
+- Owner/founder bypass (Phase 1) applies to implemented AI units; the provider
+  activation gate applies to owners like everyone else.
+
+## 18. Phase 5 addendum — OCR layout engine and structured DOCX (2026-12-28)
+
+**Goal:** scanned PDF → Word output must match the user-visible quality bar of
+commercial OCR-to-Word converters (editable DOCX with real headings, tables,
+and reading order; no proprietary code, assets, or text copied — our own
+deterministic implementation). The browser-local stack is unchanged: PDF.js
+render → Tesseract.js word boxes + confidence → DOCX, all in-browser; AI is
+not involved and the free path (text-based PDFs, free `.txt` download) keeps
+working exactly as before.
+
+**New layout engine (`lib/ocr-layout.ts`, deterministic geometry only):**
+- `repairSplitWordsInLine` re-joins fragments OCR split inside a word
+  (`T otal` → `Total`) using page-relative gap geometry plus a small
+  document-word dictionary; never joins across digits or uppercase
+  continuations, so `XAF 210000` and proper nouns stay intact.
+- Print header/footer exclusion: top 6.5% / bottom 6.5% page zones are dropped
+  from the body when they match browser-print patterns (URLs, datetimes,
+  `1/1`-style page counters, `page N of M`, `title | title`) — the excluded
+  strings are surfaced to the proofreader instead of silently discarded.
+- Row banding by vertical overlap, then column detection by sweeping the row's
+  word boxes for white gutters (cut ≫ typed word space), plus a colon-split
+  for lone `Label: value` cells (never inside times such as `10:00`).
+- Label/value pairing: short standalone labels pair with the following value
+  band (Reference → holder line, Address → centre address, appointment label →
+  date/time); a following label flushes as ordinary text instead of dropping.
+- Heading detection from box height (median-relative and page-relative tests).
+- Table detection: consecutive ≥2-cell bands with a shared column anchor; the
+  ragged-row normalizer aligns leading/trailing columns and merges unaligned
+  middle cells (`Examination fee | 1x | XAF | 210000` and `Total | XAF 226000`
+  become one two-column grid). Rows without a shared anchor never become a
+  table (label/value sequences stay fields).
+- `analyzeOcrPageLayout` returns text/fields/table blocks in reading order plus
+  the excluded artifact strings; `layoutToText` renders the same structure as
+  plain text (labels `Label: value`, table rows tab-joined).
+
+**Structured DOCX (`lib/ocr-export.ts`):** headings emit real Word heading
+paragraphs (H1/H2); fields emit a bold label paragraph + value paragraph (never
+run together); tables emit real `w:tbl` tables with light borders, the numeric
+right column right-aligned, and Total/balance rows bold. Exports prefer the
+page's recognized word geometry; when the proofreader edited a page
+(`OcrPage.edited`), the edited text wins and is re-analyzed with synthetic
+geometry that preserves user line breaks, keeps detected headings larger, and
+rebuilds tab-separated rows as columns so tables survive proofreading. The
+reviewed visual-migration export (proofreader-approved logo/stamp/signature
+crops interleaved at their reviewed vertical position) is unchanged in
+behaviour and still requires explicit review. The free text download now uses
+the structured layout rendering (artifacts excluded).
+
+**Proofreader (`components/pdf-ocr-tool.tsx`):** after OCR the page is rendered
+locally and shown beside the extracted blocks; the detected structure
+(headings, label/value pairs, tables with alignment/bold preview) is displayed
+above the editable text, low-confidence words (<75%) are highlighted, excluded
+header/footer artifacts are listed for transparency, and all edits apply to
+the exported DOCX. The paid flow (quote → authorize → download → complete, 1
+credit per 10-page block, pass/owner coverage, idempotent retries) is
+unchanged.
+
+**Acceptance (founder sample: browser-printed TLScontact "Application
+Summary", 1 page):** `tests/ocr-structure.test.ts` (12 tests) drives the exact
+measured geometry of the failing sample and asserts: the booked-heading line
+is its own bold H1; reference, appointment-time, group-number, and address
+pairs are separate label/value blocks; the Services table rebuilds as a 3-row
+DOCX table with right-aligned amounts and a bold `Total` row with the word
+`Total` intact; no `1/1`, URL, or timestamp artifacts appear in the body or
+the DOCX; reading order is preserved; edited text overrides geometry while
+keeping headings and tables. Split-word repair has dedicated unit tests.
+
+**Validation — Phase 5:** `npx tsc --noEmit` exit 0; `npx vitest run` 58 files
+/ 260 tests all passing (was 57 files / 244 tests); `next build` exit 0 with
+77 static pages; production-server checks re-verified (15 routes 200 incl.
+`/pdf/ocr`; `/pdf/translate` → `/translate` 308). Tesseract.js cannot execute
+in the Node sandbox, so OCR-engine tests use synthetic word-box fixtures
+mimicking the sample geometry; no live OCR run is claimed for these tests.
+E2E remains not runnable in this sandbox (Playwright Chromium download
+blocked); the same unit + production-server fallbacks apply.
+
+## 19. Pre-deploy paid-gating audit (2026-12-28, founder final-deploy review)
+
+**Credit-balance diagnosis (read-only remote checks):** the ApplyKit Supabase
+project has exactly two credit balances (owner `btaleteh@gmail.com` = 1 credit
+with its single welcome ledger row; one other account = 1 credit). Zero
+purchases, zero downloads, zero entitlements, zero subscriptions, zero
+provider-unit usage, zero translate jobs, and only the two welcome ledger rows
+exist. **No ApplyKit credit was spent or granted by any session work**; the
+"69" the founder sees is not ApplyKit credit data (most consistent with the
+hosting dashboard's remaining build/deploy minutes, which also matches the
+one-deploy-left concern).
+
+**PayPal runtime (founder's own finding, confirmed in code):** with
+`PAYMENT_PROVIDER=paypal` + `PAYPAL_TRANSPORT=rest` but missing/invalid PayPal
+credentials, `getPaymentRuntime` throws → the pricing page shows "Checkout is
+not configured" and every buy button stays disabled (fail-closed). Fix in
+Netlify env: valid `PAYPAL_SANDBOX_CLIENT_ID` / `PAYPAL_SANDBOX_CLIENT_SECRET`
+(plus optional `PAYPAL_SANDBOX_WEBHOOK_ID`). With `PAYMENT_PROVIDER` unset the
+runtime falls back to the zero-price mock catalog — after this deploy keep
+`PAYMENT_PROVIDER=paypal` set so the mock sandbox-minting path never renders
+publicly. Sandbox mock purchases remain zero-price test records; live checkout
+stays locked behind `ALLOW_LIVE_PAYMENTS=true` + founder approval.
+
+**Per-download charging (server-enforced, `reserve_download_v2`):** the credit
+cost is computed inside the database from `download_tool_scopes` (never from
+the client): per-pack tools cost their exact credit cost per reservation, and
+`per_page_block` tools cost `ceil(pages/block) × cost`. Each authorized
+download is one reservation row; `complete_download` closes it and the same
+idempotency key can never authorize a second download after completion —
+downloading two CVs therefore always requires two separate reservations (2
+credits, or pass coverage on each). A lost response retries the same
+reservation without a second charge. The CV + cover-letter ZIP reserves both
+documents atomically: 2 credits without a pass, 0 extra with an active
+Job-Search/General Pass.
+
+**Pass-scope isolation (verified against the live database):** the remote
+`download_tool_scopes.allowed_pass_types` rows match the code catalog exactly:
+`cv-export`, `cover-letter-export`, `application-bundle-export`,
+`passport-full` = Job-Search + General (never Student); `flashcard-pdf` = Student
++ General; AI student units (`ai-essay`, `ai-summary`, `ai-flashcards`,
+`ai-practice-test`, `paraphraser`, `plagiarism-report`) = Student + General;
+seller tools = Seller Pro + General; `translate_block` and `edit_pdf` = all
+document passes. `reserve_download_v2` matches the active entitlement's
+`product_pass_type` against that list in SQL, so a Student Pass can never cover
+a CV download and a General Pass can never cover Seller-only tools. Pass
+purchases seed the matching pass type (`student_pass_90d` → `student-pass`, etc.).
+AI text units remain `available: false` remotely until local-only migration
+000018 is applied and the founder activates each unit after its measured-cost
+spike — nothing about them changed in this audit.
+
+**Free tools stay free:** `FREE_CORE_ROUTES` (PDF merge/split/compress/rotate/
+organize/watermark/page-numbers/redact/protect/sign, PDF images/text/word,
+image conversions, word/image conversions, tracker, ATS checker, Students Hub,
+translate pages, find & replace) never call the download-authorization API;
+their exports are built and downloaded entirely in the browser. Paid
+authorization is confined to the paid-output components listed in §8.1.
+Unauthenticated users get 401 from every quote/authorize endpoint (re-verified
+against the production build), and guests see sign-in prompts instead of gates.
+
+**Accurate free limits and partial-service messaging (this audit's changes):**
+- The free Grammar Checker, Summarizer, and other deterministic student tools
+  hard-stop over their documented limits with an exact message: the limit, the
+  user's actual word count, the free path (split the text), and the paid path
+  (Pricing for credits/passes) — e.g. "You have exceeded the free 2,000-word
+  limit for this tool: your text has 3,412 words…".
+- The free Translate allowance (guests 1,000 characters/request, accounts
+  5,000/request and 25,000/day, all enforced server-side by
+  `claim_translate_free` with IP rate limits) now translates **partially**
+  instead of rejecting: text beyond the allowance is cut at a sentence
+  boundary, the first allowed chunk is translated, and the exact message
+  states how many characters/words were translated, how many remain, and that
+  the rest needs credits or an in-scope pass on the paid Translate & Text
+  block. The free tier still requires the translate unit to be active (no
+  provider, no real translation — stated honestly in the UI).
+
+**Migration status correction (verified in `supabase_migrations.schema_migrations`
+remotely):** migrations 000012, 000013, 000014, 000015 (drift reconcile), 000016
+(fail-closed payments), and `owner_all_tools` ARE applied remotely as recorded
+on 2026-12-30. Earlier session notes listing 000013/000014 as pending remote
+application were stale. **The only local-only migration is
+`20261228000018_ai_generation_unlock.sql`**, which must be applied verbatim
+remotely before any AI unit can be activated.

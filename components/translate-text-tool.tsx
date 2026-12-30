@@ -35,6 +35,23 @@ function doNotTranslateFromText(value: string): string[] {
   return [...new Set(value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
 }
 
+/** Cuts the text at the last sentence end (fallback: word end) within the allowance. */
+function cutToAllowance(text: string, allowance: number): string {
+  if (unicodeLength(text) <= allowance) return text;
+  let cut = text.slice(0, allowance);
+  const lastStop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('\n'));
+  if (lastStop > allowance * 0.5) cut = cut.slice(0, lastStop + 1);
+  else {
+    const lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace > allowance * 0.5) cut = cut.slice(0, lastSpace);
+  }
+  return cut;
+}
+
+function countWordsApprox(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
 function glossaryToText(terms: GlossaryInput[]): string {
   return terms.map((entry) => typeof entry === 'string' ? entry : `${entry.source} => ${entry.target}`).join('\n');
 }
@@ -53,6 +70,7 @@ export function TranslateTextTool({ initialMode = 'text' }: { initialMode?: Mode
   const [revision, setRevision] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [partialNotice, setPartialNotice] = useState('');
 
   const selectedText = mode === 'text' ? source : document?.text ?? '';
   const glossary = useMemo(() => glossaryFromText(glossaryText), [glossaryText]);
@@ -84,12 +102,12 @@ export function TranslateTextTool({ initialMode = 'text' }: { initialMode?: Mode
   }
 
   function changeMode(next: Mode) {
-    setMode(next); setError(''); setTranslated(''); setDocument(null); setFile(null);
+    setMode(next); setError(''); setTranslated(''); setPartialNotice(''); setDocument(null); setFile(null);
   }
 
   async function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0];
-    setError(''); setTranslated(''); setDocument(null); setFile(selected ?? null);
+    setError(''); setTranslated(''); setPartialNotice(''); setDocument(null); setFile(selected ?? null);
     if (!selected) return;
     setBusy(true);
     try {
@@ -126,15 +144,33 @@ export function TranslateTextTool({ initialMode = 'text' }: { initialMode?: Mode
     if (!selectedText) { setError('Enter source text first.'); return; }
     setBusy(true); setError('');
     try {
+      // Partial free translation: when the text exceeds the per-request free
+      // allowance, translate the first allowed chunk (cut at a sentence
+      // boundary) and say exactly what was translated and what remains. The
+      // server-side allowance accounting is unchanged and still enforced.
+      const allowance = session ? TRANSLATE_ACCOUNT_MAX_CHARS : TRANSLATE_GUEST_MAX_CHARS;
+      const total = unicodeLength(selectedText);
+      const chunk = total > allowance ? cutToAllowance(selectedText, allowance) : selectedText;
       const response = await fetch('/api/translate/free', {
         method: 'POST',
         headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: selectedText, targetLanguage: target, outputMode, glossary, doNotTranslate }),
+        body: JSON.stringify({ text: chunk, targetLanguage: target, outputMode, glossary, doNotTranslate }),
       });
       const body = await response.json().catch(() => ({})) as { translatedText?: string; error?: string };
       if (!response.ok) throw new Error(body.error ?? 'Free translation is unavailable.');
       if (typeof body.translatedText !== 'string') throw new Error('The translation response was invalid.');
       setTranslated(body.translatedText);
+      if (total > allowance) {
+        const remaining = total - unicodeLength(chunk);
+        setPartialNotice(
+          `We translated only the first ${unicodeLength(chunk).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} Unicode characters ` +
+          `(about ${countWordsApprox(chunk).toLocaleString('en-US')} of ${countWordsApprox(selectedText).toLocaleString('en-US')} words) of your text — your free allowance. ` +
+          `To translate the remaining ${remaining.toLocaleString('en-US')} characters (about ${countWordsApprox(selectedText.slice(chunk.length)).toLocaleString('en-US')} words), ` +
+          `purchase credits or use an active in-scope pass on the paid Translate & Text block.`,
+        );
+      } else {
+        setPartialNotice('');
+      }
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Translation failed.'); }
     finally { setBusy(false); }
   }
@@ -193,6 +229,7 @@ export function TranslateTextTool({ initialMode = 'text' }: { initialMode?: Mode
       <div className="form-actions" style={{ marginTop: 12 }}><button className="button button-secondary button-small" type="button" disabled={busy || !session} onClick={() => { void loadGlossary(); }}>Load saved glossary</button><button className="button button-secondary button-small" type="button" disabled={busy || !session} onClick={() => { void saveGlossary(); }}>Save glossary</button></div>
       {busy ? <div className="notice" style={{ marginTop: 16 }}>Reading or processing locally…</div> : null}
       {error || quoteResult.error ? <div className="notice notice-warning" role="alert" style={{ marginTop: 16 }}>{error || quoteResult.error}{/image-only/i.test(error || quoteResult.error) ? <p><Link href="/pdf/ocr">Continue to OCR</Link></p> : null}</div> : null}
+      {partialNotice ? <div className="notice notice-warning" role="status"><strong>Free allowance used — partial translation.</strong><p className="small">{partialNotice} <Link href="/pricing">Open pricing</Link>.</p></div> : null}
       {quote ? <div className="notice" style={{ marginTop: 16 }}><strong>{quote.characters.toLocaleString('en-US')} Unicode characters → {quote.blocks} block{quote.blocks === 1 ? '' : 's'} → {quote.mode === 'free' ? 'free on-screen allowance' : quote.creditCost === null ? 'locked pending measured provider cost' : `${quote.creditCost} credit${quote.creditCost === 1 ? '' : 's'} before coverage`}</strong><p className="small">{quote.reason} Current provider margin result: {translateMarginCreditCost(null) === null ? 'LOCKED — no measured cost' : 'review required'}.</p></div> : null}
       {document ? <div className="notice" style={{ marginTop: 16 }}><strong>Free account-gated preview: first page or first 10,000-character block</strong><p className="small">{document.text ? `${unicodeLength(document.text).toLocaleString('en-US')} source characters extracted locally.` : ''} Maximum 3 previews/account/day plus IP limits. No preview download. Full layout export is not enabled by text extraction alone.</p><button className="button button-secondary" disabled={busy || !session} onClick={() => { void makePreview(); }}>Get free preview</button>{!session ? <p className="small"><Link href="/account">Sign in or create an account</Link> for preview.</p> : null}</div> : null}
       {mode === 'text' ? <div style={{ marginTop: 16 }}>

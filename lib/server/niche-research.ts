@@ -14,6 +14,7 @@ import type {
   SupplierOption,
 } from '@/lib/niche-types';
 import { defaultNicheConstraints } from '@/lib/niche-types';
+import { emptyNicheInterest } from '@/lib/niche-interest';
 
 export const NICHE_EDITORIAL_DATE = '2026-12-28';
 
@@ -465,7 +466,7 @@ function fullReport(ranked: RankedNiche, rank: number, input: NicheConstraints):
     sellingPlan: plan, risks: plan.risks,
     evidenceLinks: card.sourceUrls, plannerOutline: plannerOutline(template), plannerTemplate: template,
     platformComparison: platformComparison(card), supplierComparison: supplierComparison(card, input), badge: 'Editorial',
-    interest: { badge: 'ApplyKit user interest', value: null, note: 'No ApplyKit first-party interest events are connected; no interest count is shown.' },
+    interest: emptyNicheInterest(),
   };
 }
 

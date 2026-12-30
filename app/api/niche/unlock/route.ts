@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api-error';
 import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
 import { buildReportSet, normalizeNicheConstraints, reportKeyFor } from '@/lib/server/niche-research';
+import { enrichNicheInterestPayload } from '@/lib/server/niche-interest';
 import { nicheApiError, readNicheJson } from '@/lib/server/niche-api';
 
 export const runtime = 'nodejs';
@@ -55,7 +56,8 @@ export async function POST(request: Request) {
       });
     if (error) throw error;
     if (!data) throw new ApiError('The unlock could not be completed.', 500);
-    return Response.json(data, { headers: { 'Cache-Control': 'no-store' } });
+    const enriched = await enrichNicheInterestPayload(data);
+    return Response.json(enriched, { headers: { 'Cache-Control': 'no-store' } });
   } catch (caught) {
     return nicheApiError(caught);
   }

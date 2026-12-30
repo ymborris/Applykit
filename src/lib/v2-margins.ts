@@ -6,6 +6,9 @@ export const PROVIDER_UNIT_KEYS = [
   'ai-flashcards',
   'ai-practice-test',
   'paraphraser',
+  'seller-keyword-ai',
+  'listing-improver',
+  'review-insights-ai',
   'translate-pdf',
   'translate_block',
 ] as const;
@@ -38,6 +41,9 @@ export const PROVIDER_UNIT_LIMITS: Record<ProviderUnitKey, ProviderUnitLimit> = 
   'ai-flashcards': { unit: 'ai-flashcards', label: 'AI Flashcards', maxWords: 5000, blockWords: 5000 },
   'ai-practice-test': { unit: 'ai-practice-test', label: 'AI Practice Test', maxWords: 5000, blockWords: 5000 },
   paraphraser: { unit: 'paraphraser', label: 'Paraphraser', maxWords: 1000, blockWords: 1000 },
+  'seller-keyword-ai': { unit: 'seller-keyword-ai', label: 'Keyword research assistant', maxWords: 3000, blockWords: 3000 },
+  'listing-improver': { unit: 'listing-improver', label: 'Listing improver', maxWords: 3000, blockWords: 3000 },
+  'review-insights-ai': { unit: 'review-insights-ai', label: 'Review insights AI summary', maxWords: 3000, blockWords: 3000 },
   'translate-pdf': { unit: 'translate-pdf', label: 'Translate PDF (legacy)', maxWords: 2_147_483_647, blockWords: 10 },
   translate_block: { unit: 'translate_block', label: 'Translate & Text', maxWords: 100_000, blockWords: 10_000 },
 };

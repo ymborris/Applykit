@@ -24,7 +24,10 @@ export type PaidTool =
   | 'ai-summary'
   | 'ai-flashcards'
   | 'ai-practice-test'
-  | 'paraphraser';
+  | 'paraphraser'
+  | 'seller-keyword-ai'
+  | 'listing-improver'
+  | 'review-insights-ai';
 
 export type PaidOutput = {
   tool: PaidTool;
@@ -50,8 +53,8 @@ export const DATABASE_INTEGER_MAX = 2_147_483_647;
 
 /**
  * Tools with a real implemented workflow that an owner may use without a
- * product/provider gate. Locked AI previews and unimplemented AI background
- * removal are deliberately absent; owner access never simulates those outputs.
+ * product/provider charge. The provider activation gate still applies to
+ * owners; owner access never simulates an output the platform cannot produce.
  */
 export const OWNER_ACCESS_TOOLS = [
   'passport-full',
@@ -67,6 +70,16 @@ export const OWNER_ACCESS_TOOLS = [
   'pdf-edit',
   'edit_pdf',
   'translate_block',
+  'plagiarism-report',
+  'ai-essay',
+  'advanced-grammar',
+  'ai-summary',
+  'ai-flashcards',
+  'ai-practice-test',
+  'paraphraser',
+  'seller-keyword-ai',
+  'listing-improver',
+  'review-insights-ai',
 ] as const;
 
 export function isOwnerAccessTool(tool: string): boolean {
@@ -96,13 +109,16 @@ export const PAID_OUTPUTS: readonly PaidOutput[] = [
   { tool: 'edit_pdf', label: 'Edit PDF / Find & Replace PDF', description: 'Browser-local text editing or text-only Find & Replace for text-based PDFs, one credit per document up to 50 pages. Image-only PDFs are blocked without charge and directed to OCR.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 50, maxPageCount: 50, maxUnitCount: 1, inputKind: 'pages', allowedPasses: ['job-search-pass', 'student-pass', 'general-pass'], available: true },
   { tool: 'translate-pdf', label: 'Translated PDF (legacy)', description: 'Retired standalone page-based workflow. Use translate_block in the unified Translate & Text hub; this legacy unit is not offered for new reservations.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 2, pageBlockSize: 10, maxPageCount: DATABASE_INTEGER_MAX, maxUnitCount: 1, inputKind: 'pages', activationRequired: true, allowedPasses: [], available: false },
   { tool: 'translate_block', label: 'Translate & Text block', description: '1–2 credits per 10,000 Unicode source characters (minimum one paid block), using the approved measured-provider tariff and margin gate. Pass caps are counted in blocks.', unitLabel: '10,000-character block', pricingMode: 'per_character_block', creditCost: 1, pageBlockSize: 10_000, maxPageCount: 100_000, maxUnitCount: 1, inputKind: 'characters', activationRequired: true, allowedPasses: ['job-search-pass', 'student-pass', 'general-pass'], available: true },
-  { tool: 'plagiarism-report', label: 'Full web-similarity report', description: 'Locked until the plagiarism provider spike passes. Web similarity is not Turnitin-equivalent; paraphrased ideas may not be detected.', unitLabel: 'word block', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 3000, maxPageCount: DATABASE_INTEGER_MAX, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
-  { tool: 'ai-essay', label: 'AI Essay Writer', description: 'Locked until the AI essay cost spike passes. Account-gated, exact-topic cached, and subject to the monthly AI budget kill-switch.', unitLabel: 'essay', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 2000, maxPageCount: 2000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
-  { tool: 'advanced-grammar', label: 'Advanced Grammar rewrite', description: 'Locked until the advanced-grammar cost spike passes. Full rewrites and reviewed DOCX/PDF export require credits.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 2000, maxPageCount: 2000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['job-search-pass', 'student-pass', 'general-pass'], available: false },
-  { tool: 'ai-summary', label: 'AI Summary of document', description: 'Locked until the AI summary cost spike passes. Source documents up to 5,000 words use the server-configured unit.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
-  { tool: 'ai-flashcards', label: 'AI Flashcards from long source', description: 'Locked until the AI flashcard cost spike passes. Deterministic decks remain free.', unitLabel: 'deck', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
-  { tool: 'ai-practice-test', label: 'AI Practice Test from long source', description: 'Locked until the AI practice-test cost spike passes. Deterministic practice tests remain free.', unitLabel: 'test', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
-  { tool: 'paraphraser', label: 'Paraphraser (Phase 2)', description: 'Locked until the paraphraser spike passes. Free preview is limited to 125 words; full output is account-gated and rate-limited.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 1000, maxPageCount: 1000, maxUnitCount: 1, inputKind: 'words', allowedPasses: ['student-pass', 'general-pass'], available: false },
+  { tool: 'plagiarism-report', label: 'Full web-similarity report', description: 'AI-reviewed verbatim web-match findings for your text, clearly labelled as not Turnitin-equivalent. No similarity percentage and no AI-detector claim.', unitLabel: 'word block', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 3000, maxPageCount: DATABASE_INTEGER_MAX, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'ai-essay', label: 'AI Essay Writer', description: 'A labelled AI draft from your own topic and notes. Account-gated, exact-input cached, capped by the monthly AI budget; the free template outline covers fallbacks.', unitLabel: 'essay', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 2000, maxPageCount: 2000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'advanced-grammar', label: 'Advanced Grammar rewrite', description: 'A full AI grammar and wording rewrite that preserves your meaning and voice. One credit, a Pass, or the free heuristic checker when the AI budget is spent.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 2000, maxPageCount: 2000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['job-search-pass', 'student-pass', 'general-pass'], available: true },
+  { tool: 'ai-summary', label: 'AI Summary of document', description: 'An AI-written 150-220 word summary of sources up to 5,000 words, using only information present in your text.', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'ai-flashcards', label: 'AI Flashcards from long source', description: 'AI term/definition cards from sources up to 5,000 words. Deterministic decks remain free; the free version covers budget fallbacks.', unitLabel: 'deck', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'ai-practice-test', label: 'AI Practice Test from long source', description: 'AI multiple-choice, true/false, and fill-blank questions from sources up to 5,000 words. Deterministic practice tests remain free.', unitLabel: 'test', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 5000, maxPageCount: 5000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'paraphraser', label: 'Paraphraser', description: 'AI paraphrase of your own text up to 1,000 words. A free 125-word preview is available to signed-in accounts (5 per hour).', unitLabel: 'document', pricingMode: 'per_page_block', creditCost: 1, pageBlockSize: 1000, maxPageCount: 1000, maxUnitCount: 1, inputKind: 'words', activationRequired: true, allowedPasses: ['student-pass', 'general-pass'], available: true },
+  { tool: 'seller-keyword-ai', label: 'Keyword research assistant', description: 'AI keyword clusters and buyer-intent notes from your own niche and drafts. Never shows search volumes or sales figures because none are measured.', unitLabel: 'assist', pricingMode: 'per_pack', creditCost: 1, maxUnitCount: 1, activationRequired: true, allowedPasses: ['seller-pro', 'general-pass'], available: true },
+  { tool: 'listing-improver', label: 'Listing improver', description: 'AI title options, tags, and a description rewritten from your pasted draft; adds no facts that are not in the draft.', unitLabel: 'assist', pricingMode: 'per_pack', creditCost: 1, maxUnitCount: 1, activationRequired: true, allowedPasses: ['seller-pro', 'general-pass'], available: true },
+  { tool: 'review-insights-ai', label: 'Review insights AI summary', description: 'AI themes, praise, complaints, and suggestions from reviews you have permission to use; counts reflect only what the reviews say.', unitLabel: 'assist', pricingMode: 'per_pack', creditCost: 1, maxUnitCount: 1, activationRequired: true, allowedPasses: ['seller-pro', 'general-pass'], available: true },
 ];
 
 /** Fair-use pass caps; exceeding a cap falls back to ordinary credits. */

@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { brandToCss, createBrandKitZip, defaultBrandProfile, parseBrandProfile } from '@/lib/brand-kit';
+import { brandToCss, createBrandKitZip, createExpandedBrandKitZip, defaultBrandProfile, parseBrandProfile } from '@/lib/brand-kit';
 
 describe('Brand Kit', () => {
   it('packages user-supplied details and an optional logo', async () => {
@@ -29,6 +29,48 @@ describe('Brand Kit', () => {
     expect(zip.file('favicon/favicon.png')).not.toBeNull();
     expect(zip.file('favicon/favicon.ico')).not.toBeNull();
     expect(JSON.parse(await zip.file('brand.json')?.async('string') ?? '{}').assets.logo).toBe('logo/brand-mark.svg');
+  });
+
+  it('packages the expanded free kit: banners, avatars, watermark, email, palette exports', async () => {
+    const profile = { ...defaultBrandProfile, name: 'Banner Brand', website: 'https://example.com', email: 'hi@example.com' };
+    const blob = await createBrandKitZip(profile);
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    for (const name of [
+      'banners/youtube-banner.svg', 'banners/x-banner.svg', 'banners/facebook-banner.svg',
+      'banners/linkedin-banner.svg', 'banners/etsy-banner.svg', 'banners/shopify-banner.svg',
+      'banners/youtube-safe-area-guide.svg', 'banners/BANNERS.txt',
+      'profile/profile.svg', 'profile/profile-400.png', 'profile/profile-800.png',
+      'app-icon/app-icon.svg', 'app-icon/app-icon-512.png',
+      'favicon/apple-touch-icon.png', 'favicon/icon-192.png', 'favicon/icon-512.png',
+      'watermark/watermark.svg', 'watermark/watermark-tile.png',
+      'email/email-header.svg', 'email/email-signature.html',
+      'colors.css', 'colors.hex.txt', 'colors.rgb.txt',
+    ]) {
+      expect(zip.file(name), name).not.toBeNull();
+    }
+    const youtube = await zip.file('banners/youtube-banner.svg')!.async('string');
+    expect(youtube).toContain('width="2560"');
+    expect(youtube).toContain('height="1440"');
+    expect(youtube).toContain('Banner Brand');
+    expect(await zip.file('colors.hex.txt')!.async('string')).toContain(defaultBrandProfile.primaryColor);
+    expect(await zip.file('email/email-signature.html')!.async('string')).toContain('hi@example.com');
+  });
+
+  it('expanded pack adds template variants, business card, and invoice header', async () => {
+    const profile = { ...defaultBrandProfile, name: 'Pro Seller' };
+    const blob = await createExpandedBrandKitZip(profile);
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    for (const name of [
+      'templates/banner-photo-template.svg', 'templates/banner-text-template.svg',
+      'templates/brand-social-photo-template.svg', 'templates/brand-social-text-template.svg',
+      'business-card/business-card.svg', 'business-card/business-card.pdf',
+      'invoice/invoice-header.svg', 'invoice/invoice-header.pdf',
+      'guidelines/brand-guidelines.pdf',
+    ]) {
+      expect(zip.file(name), name).not.toBeNull();
+    }
+    expect(await zip.file('business-card/business-card.svg')!.async('string')).toContain('Pro Seller');
+    expect(await zip.file('invoice/invoice-header.pdf')!.async('uint8array')).satisfies((bytes: Uint8Array) => Array.from(bytes.slice(0, 5)).join(',') === '37,80,68,70,45');
   });
 
   it('validates colors and safely parses saved data', async () => {

@@ -84,13 +84,13 @@ export function PhotoSpecDetails({ spec }: { spec: LaunchEnabledPhotoSpec }) {
     ['Glasses', spec.glassesRules],
     ['Head covering', spec.headCoveringRules],
     ['Background replacement', backgroundRule(spec.backgroundReplacementPermitted)],
-    ['ApplyKit operations', editable ? spec.allowedOperations.join(', ') : 'None · reference only'],
+    ['ApplyKit operations', editable ? spec.allowedOperations.join(', ') : 'Browser crop tool (free) · paid passport pack not enabled'],
   ];
 
   return <div className="photo-spec-details">
     <div className={`notice ${editable ? 'notice-success' : 'notice-primary'}`}>
-      <strong>{editable ? 'Verified editable preset' : spec.verificationStatus === 'conflict' ? 'Official requirements · reference only with source conflict' : 'Verified requirements · reference only'}</strong>
-      <p className="small">{editable ? 'Only the listed crop/resize operations are enabled. Numeric checks do not guarantee official acceptance.' : 'The official requirements are shown for reference. Crop and export are disabled because alteration is prohibited, permission is not established, or a source conflict prevents safe editing.'}</p>
+      <strong>{editable ? 'Verified editable preset' : spec.verificationStatus === 'conflict' ? 'Official requirements · source conflict noted' : 'Verified requirements page'}</strong>
+      <p className="small">{editable ? 'Only the listed crop/resize operations are enabled for the paid passport pack. Numeric checks do not guarantee official acceptance.' : 'The free browser crop tool is available for this record with its published target frame. Where official rules sit in tension with cropping, they appear as information notes with the result — the paid passport pack remains restricted to verified editable records.'}</p>
     </div>
     {spec.sourceTitle ? <p className="small"><strong>Source:</strong> {spec.sourceTitle}</p> : null}
     <dl className="photo-spec-list">
