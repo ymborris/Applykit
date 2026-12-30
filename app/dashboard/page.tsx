@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ToolShell } from '@/components/tool-shell';
+import { FreeToolsCatalog } from '@/components/free-tools-catalog';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -17,5 +18,5 @@ const tools = [
 ];
 
 export default function DashboardPage() {
-  return <ToolShell icon="dashboard" eyebrow="ACCOUNT" title="Dashboard" description="Your local tool shortcuts and account status."><div className="notice notice-primary"><strong>Local tools and cloud records are separate</strong><p className="small">The tracker and Brand Kit use this browser only. Cloud documents, purchases, and credit balances are not simulated; connect the approved Supabase data/RLS path before enabling cloud sync.</p></div><div className="grid-2" style={{ marginTop: 20 }}>{tools.map((tool) => <article className="card" key={tool.href}><h3>{tool.title}</h3><p>{tool.text}</p><Link href={tool.href}>Open tool →</Link></article>)}</div></ToolShell>;
+  return <ToolShell icon="dashboard" eyebrow="ACCOUNT" title="Dashboard" description="Your local tool shortcuts and account status."><div className="notice notice-primary"><strong>Local tools and cloud records are separate</strong><p className="small">The tracker and Brand Kit use this browser only. Cloud documents, purchases, and credit balances are not simulated; connect the approved Supabase data/RLS path before enabling cloud sync.</p></div><div className="grid-2" style={{ marginTop: 20 }}>{tools.map((tool) => <article className="card" key={tool.href}><h3>{tool.title}</h3><p>{tool.text}</p><Link href={tool.href}>Open tool →</Link></article>)}</div><div style={{ marginTop: 28 }}><FreeToolsCatalog compact /></div></ToolShell>;
 }

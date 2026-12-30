@@ -96,6 +96,7 @@ export async function POST(request: Request) {
       const output = paidOutputForTool(tool);
       if (!output) throw new ApiError('Unsupported paid output.', 400);
       if (!output.available) throw new ApiError('This paid output is not available yet.', 409);
+      // Owner access removes the product charge, not provider safety gates.
       await assertProviderOutputActive(supabase, tool);
       if (tool === 'niche-report') {
         throw new ApiError('Use “Unlock all 3 Launch Reports” for the report quote and charge.', 409);
@@ -159,6 +160,7 @@ export async function POST(request: Request) {
       const output = paidOutputForTool(tool);
       if (!output) throw new ApiError('Unsupported paid output.', 400);
       if (!output.available) throw new ApiError('This paid output is not available yet.', 409);
+      // Owner access removes the product charge, not provider safety gates.
       await assertProviderOutputActive(supabase, tool);
       const specSlug = body.specSlug?.trim() || null;
       const idempotencyKey = body.idempotencyKey?.trim() ?? '';

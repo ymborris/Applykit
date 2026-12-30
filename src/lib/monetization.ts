@@ -49,6 +49,31 @@ export type PaidOutput = {
 export const DATABASE_INTEGER_MAX = 2_147_483_647;
 
 /**
+ * Tools with a real implemented workflow that an owner may use without a
+ * product/provider gate. Locked AI previews and unimplemented AI background
+ * removal are deliberately absent; owner access never simulates those outputs.
+ */
+export const OWNER_ACCESS_TOOLS = [
+  'passport-full',
+  'pdf-ocr-docx',
+  'niche-report',
+  'seller-pack',
+  'brand-kit-expanded',
+  'cv-export',
+  'cover-letter-export',
+  'application-bundle-export',
+  'seller-keyword-report',
+  'flashcard-pdf',
+  'pdf-edit',
+  'edit_pdf',
+  'translate_block',
+] as const;
+
+export function isOwnerAccessTool(tool: string): boolean {
+  return (OWNER_ACCESS_TOOLS as readonly string[]).includes(tool);
+}
+
+/**
  * Public pricing policy and server-side download policy share these definitions.
  * Available=false is reserved for outputs that do not exist yet. Implemented
  * provider outputs use activationRequired as an additional fail-closed gate.

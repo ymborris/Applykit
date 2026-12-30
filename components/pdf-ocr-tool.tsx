@@ -222,7 +222,7 @@ export function PdfOcrTool() {
         });
         const current = { ...pending, quote };
         setPendingDocx(current);
-        setNotice(quote.authorizationType === 'entitlement'
+        setNotice(quote.authorizationType === 'entitlement' || quote.authorizationType === 'free'
           ? 'Review the included access below. No credit has been charged.'
           : `Review the ${quote.chargeCreditCost ?? quote.creditCost}-credit charge below. No credit has been charged.`);
       } catch (caught) {
@@ -331,7 +331,7 @@ export function PdfOcrTool() {
     : pendingDocx?.authorization
       ? `Retry paid ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX export`
       : pendingDocx?.quote
-        ? pendingDocx.quote.authorizationType === 'entitlement'
+        ? pendingDocx.quote.authorizationType === 'entitlement' || pendingDocx.quote.authorizationType === 'free'
           ? `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX — included access`
           : `Confirm ${pendingDocx.reviewed ? 'reviewed ' : ''}DOCX — ${pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost} credit${(pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost) === 1 ? '' : 's'}`
         : editBusy
@@ -380,8 +380,8 @@ export function PdfOcrTool() {
             {pendingDocx?.quote && !pendingDocx.authorization ? <div className="export-confirmation" role="group" aria-label="Confirm paid DOCX export">
               <strong>Confirm paid DOCX export</strong>
               <p className="small">No credit has been charged yet. Review the server quote before confirming.</p>
-              {pendingDocx.quote.authorizationType === 'entitlement'
-                ? <p className="small"><strong>Included access — 0 extra credits.</strong> {pendingDocx.quote.passType?.startsWith('email-access') ? 'This is owner-created email access, not a Job-Search Pass.' : 'An active in-scope pass covers this export.'}</p>
+              {pendingDocx.quote.authorizationType === 'entitlement' || pendingDocx.quote.authorizationType === 'free'
+                ? <p className="small"><strong>Included access — 0 extra credits.</strong> {pendingDocx.quote.authorizationType === 'free' ? 'Included with owner access.' : pendingDocx.quote.passType?.startsWith('email-access') ? 'This is owner-created email access, not a Job-Search Pass.' : 'An active in-scope pass covers this export.'}</p>
                 : <p className="small"><strong>{pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost} credit{(pendingDocx.quote.chargeCreditCost ?? pendingDocx.quote.creditCost) === 1 ? '' : 's'} due.</strong> Current balance: {pendingDocx.quote.balance}; credits left after: {pendingDocx.quote.balanceAfter ?? 'not enough credits'}.</p>}
               {!pendingDocx.quote.sufficient ? <div className="notice notice-error" role="alert"><strong>Insufficient credits — nothing charged.</strong><p className="small">Choose <Link href="/billing">credits or an active pass</Link>, then return to refresh the quote.</p></div> : null}
             </div> : null}

@@ -6,6 +6,22 @@ export const TRANSLATE_PREVIEW_MAX_CHARS = 10_000;
 export const TRANSLATE_PREVIEW_DAILY_LIMIT = 3;
 export const TRANSLATE_MAX_SOURCE_CHARS = 100_000;
 
+const TARGET_LANGUAGE_NAME = /^[\p{L}]+(?:[ -][\p{L}]+){0,3}$/u;
+const TARGET_LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
+const TARGET_LANGUAGE_PROMPT_WORDS = /\b(?:ignore|instructions?|previous|system|prompt|return|json|markdown|supplied|follow|source|text)\b/i;
+
+/** Validate language input as data, never as provider instructions. */
+export function validateTargetLanguage(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Choose a target language.');
+  const language = value.trim();
+  if (!language || language.length > 80 || /[\u0000-\u001F\u007F]/.test(language)
+    || (!TARGET_LANGUAGE_NAME.test(language) && !TARGET_LANGUAGE_CODE.test(language))
+    || TARGET_LANGUAGE_PROMPT_WORDS.test(language)) {
+    throw new Error('Choose a valid target language name or code.');
+  }
+  return language;
+}
+
 export type TranslateQuote = {
   characters: number;
   words: number;

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { translateBatchFingerprint } from '@/lib/server/translate-batch';
 import {
@@ -53,19 +53,18 @@ describe('PDF Translate safeguards', () => {
     expect(translateBatchFingerprint({ ...binding, inputCount: 3 })).not.toBe(hash);
   });
 
-  it('keeps provider activation and reservation enforcement in server paths', () => {
+  it('retires the standalone route without removing shared helper coverage', () => {
+    expect(existsSync('app/api/pdf/translate/route.ts')).toBe(false);
+    expect(existsSync('app/api/pdf/translate/preview/route.ts')).toBe(false);
+    expect(existsSync('app/pdf/translate/page.tsx')).toBe(false);
+    const redirect = readFileSync('app/pdf/translate/route.ts', 'utf8');
+    expect(redirect).toContain('301');
+    expect(redirect).toContain("'/translate'");
     const downloads = readFileSync('app/api/downloads/route.ts', 'utf8');
-    const translate = readFileSync('app/api/pdf/translate/route.ts', 'utf8');
-    const migration = readFileSync('supabase/migrations/20261228000013_students_translate_provider.sql', 'utf8');
     expect(downloads).toContain('assertProviderOutputActive');
     expect(downloads).toContain('p_page_count: databaseCount');
-    expect(translate).toContain('claim_translate_batch');
-    expect(translate).toContain('complete_translate_batch');
-    expect(translate).toContain('translateBatchFingerprint');
-    expect(translate).toContain('generateAiText');
+    const migration = readFileSync('supabase/migrations/20261228000013_students_translate_provider.sql', 'utf8');
     expect(migration).toContain('create or replace function public.claim_translate_batch');
     expect(migration).toContain('translate batches overlap');
-    expect(migration).toContain("('translate-pdf')");
-    expect(migration).toContain("status text not null default 'locked'");
   });
 });

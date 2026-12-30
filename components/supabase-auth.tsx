@@ -21,6 +21,12 @@ export function SupabaseAuth({ redirectPath = '/account' }: { redirectPath?: str
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (session && redirectPath !== '/account' && window.location.pathname === '/account') {
+      window.location.assign(redirectPath);
+    }
+  }, [session, redirectPath]);
+
+  useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     setClient(supabase);
     if (!supabase) {

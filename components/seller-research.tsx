@@ -32,7 +32,7 @@ type NicheUnlockQuote = {
   report?: NicheReportSet;
   alreadyUnlocked?: boolean;
   cached?: boolean;
-  authorizationType?: 'credit' | 'entitlement';
+  authorizationType?: 'credit' | 'entitlement' | 'free';
   creditCost?: number;
   chargeCreditCost?: number;
   balance?: number;
@@ -308,12 +308,12 @@ export function SellerResearch({ tab: controlledTab, onTabChange, showTabs = tru
   const compared = report?.niches.filter((niche) => compareIds.includes(niche.id)) ?? [];
   const activeUnlockQuote = teaser && unlockQuote?.reportKey === teaser.reportKey ? unlockQuote : null;
   const unlockCharge = activeUnlockQuote?.chargeCreditCost ?? activeUnlockQuote?.creditCost ?? 1;
-  const unlockIncluded = activeUnlockQuote?.authorizationType === 'entitlement';
+  const unlockIncluded = activeUnlockQuote?.authorizationType === 'entitlement' || activeUnlockQuote?.authorizationType === 'free';
   const unlockEmailAccess = isEmailAccessPass(activeUnlockQuote?.passType);
   const unlockButtonLabel = activeUnlockQuote?.sufficient === false
     ? 'Review quote again — nothing charged'
     : unlockIncluded
-      ? unlockEmailAccess ? 'Confirm included email access — unlock' : 'Confirm included access — unlock'
+      ? activeUnlockQuote?.authorizationType === 'free' ? 'Confirm owner access — unlock' : unlockEmailAccess ? 'Confirm included email access — unlock' : 'Confirm included access — unlock'
       : `Confirm unlock — ${unlockCharge} credit${unlockCharge === 1 ? '' : 's'}`;
 
   return <div>
@@ -337,7 +337,7 @@ export function SellerResearch({ tab: controlledTab, onTabChange, showTabs = tru
       {teaser && !teaser.requiresAccount && publicFirst ? <div className="niche-teaser-results"><NicheReportCard niche={publicFirst} onExport={() => void exportLaunchPack()} />{locked.length === 2 ? <><h2>Locked alternatives</h2><p className="small muted">Only rank, title, and audience are sent for these cards. Their products, platform picks, strategies, calculators, and planner tasks remain server-side.</p><div className="grid-2">{locked.map((niche) => <LockedNicheCard key={`${niche.rank}-${niche.title}`} niche={niche} />)}</div><section className="card unlock-card"><h2>Unlock the complete launch workspace</h2><p className="small">Reveal #2 and #3 plus margin calculator, supplier/platform review, full checkable planners, saved launch boards, comparison, and PDF export for all three.</p>{activeUnlockQuote && !activeUnlockQuote.alreadyUnlocked ? <div className="export-confirmation" role="group" aria-label="Confirm Niche Launch Report unlock">
   <strong>Confirm all 3 Launch Reports</strong>
   <p className="small">No credit has been charged yet. Review this server quote before confirming.</p>
-  {activeUnlockQuote.sufficient === false ? <div className="notice notice-error" role="alert"><strong>Insufficient credits — nothing charged.</strong><p className="small">Choose <Link href="/billing">credits or an active pass</Link>, then review the quote again.</p></div> : unlockIncluded ? <p className="small"><strong>{unlockEmailAccess ? 'Covered by owner-created email access — 0 credits charged.' : 'Covered by an active Seller Pro entitlement — 0 credits charged.'}</strong></p> : <p className="small"><strong>{unlockCharge} credit{unlockCharge === 1 ? '' : 's'} due.</strong> Current balance: {activeUnlockQuote.balance}; credits left after: {activeUnlockQuote.balanceAfter ?? 'not enough credits'}.</p>}
+  {activeUnlockQuote.sufficient === false ? <div className="notice notice-error" role="alert"><strong>Insufficient credits — nothing charged.</strong><p className="small">Choose <Link href="/billing">credits or an active pass</Link>, then review the quote again.</p></div> : unlockIncluded ? <p className="small"><strong>{activeUnlockQuote.authorizationType === 'free' ? 'Included with owner access — 0 credits charged.' : unlockEmailAccess ? 'Covered by owner-created email access — 0 credits charged.' : 'Covered by an active Seller Pro entitlement — 0 credits charged.'}</strong></p> : <p className="small"><strong>{unlockCharge} credit{unlockCharge === 1 ? '' : 's'} due.</strong> Current balance: {activeUnlockQuote.balance}; credits left after: {activeUnlockQuote.balanceAfter ?? 'not enough credits'}.</p>}
 </div> : null}
 <button type="button" className="button button-primary" disabled={unlocking || !checked} onClick={() => void unlockReports()}>{unlocking ? 'Authorizing unlock…' : activeUnlockQuote ? unlockButtonLabel : 'Review unlock — 1 credit'}</button><p className="small muted">Or use an active Seller Pro entitlement or an owner-created tool grant. Duplicate unlocks never charge again.</p>{!session ? <Link href="/account">Sign in or create an account to unlock</Link> : null}</section></> : null}</div> : null}
     </> : <><div className="grid-2 seller-research-grid">

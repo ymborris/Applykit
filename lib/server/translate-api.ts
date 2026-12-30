@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto';
 import type { User } from '@supabase/supabase-js';
 import { ApiError } from '@/lib/api-error';
 import { getRequestUser, getServerSupabase } from '@/lib/server-supabase';
-import { validateTargetLanguage } from '@/lib/translate-pdf';
-import { unicodeLength, type GlossaryInput } from '@/lib/translate-text';
+import { unicodeLength, validateTargetLanguage, type GlossaryInput } from '@/lib/translate-text';
 import { TranslationProviderError } from '@/lib/server/translation-providers';
 import {
   normalizeTranslateRevisionMetadata,

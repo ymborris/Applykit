@@ -38,7 +38,13 @@ export type IconName =
   | 'billing'
   | 'account'
   | 'dashboard'
-  | 'crop';
+  | 'crop'
+  | 'menu'
+  | 'close'
+  | 'back'
+  | 'home'
+  | 'grid'
+  | 'translate';
 
 const paths: Record<IconName, ReactNode> = {
   logo: <><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></>,
@@ -79,6 +85,12 @@ const paths: Record<IconName, ReactNode> = {
   account: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   crop: <><path d="M6 3v15h15M3 6h15v15" /></>,
+  menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
+  close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  back: <><path d="M20 12H5m5-5-5 5 5 5" /></>,
+  home: <><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  translate: <><path d="M4 5h10M9 3v2M11 5c-1 5-4 8-7 9M6 9c2 3 5 5 8 5" /><path d="m13 21 4-10 4 10M14.5 17h5" /></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {

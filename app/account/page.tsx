@@ -6,13 +6,16 @@ import { ToolShell } from '@/components/tool-shell';
 
 export const metadata: Metadata = { title: 'Account' };
 
-export default function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string; product?: string }> }) {
+  const params = await searchParams;
+  const requestedNext = typeof params.next === 'string' ? params.next : '/account';
+  const redirectPath = requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account';
   return (
     <ToolShell icon="account" eyebrow="ACCOUNT" title="Account & profile" description="Create an ApplyKit account for your profile, purchase history, and entitlements, or continue with browser-local tools.">
       <div className="grid-2">
         <section className="card auth-panel">
           <h2>Sign in or create an account</h2>
-          <SupabaseAuth />
+          <SupabaseAuth redirectPath={redirectPath} />
         </section>
         <section className="card">
           <h2>Your ApplyKit account</h2>

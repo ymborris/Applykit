@@ -5,7 +5,7 @@ import { getPaymentRuntime } from '@/lib/server/payment-providers';
 import { getSiteOrigin } from '@/lib/server/payment-workflow';
 import { assertPlatformPaymentControls } from '@/lib/server/payment-controls';
 import { isPayPalOrderProduct } from '@/src/lib/pricing';
-import { sandboxAnchorCode } from '@/src/lib/monetization';
+import { SANDBOX_SKU_BY_CODE, sandboxAnchorCode } from '@/src/lib/monetization';
 
 const purchaseSelection = 'id,user_id,sku,amount,currency,status,provider,checkout_session_id,provider_reference_id,checkout_url';
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const user = await getRequestUser(request);
     const runtime = getPaymentRuntime();
     const body = await request.json().catch(() => ({})) as { sku?: string; idempotencyKey?: string };
-    const sku = body.sku?.trim() ?? '';
+    let sku = body.sku?.trim() ?? '';
     const clientKey = body.idempotencyKey?.trim() ?? '';
     if (!sku || clientKey.length < 8 || clientKey.length > 100) {
       throw new ApiError('A product and idempotency key are required.', 400);
@@ -25,9 +25,14 @@ export async function POST(request: Request) {
     if (paidCatalog && !isPayPalOrderProduct(sku)) {
       throw new ApiError('This product is not in the approved PayPal catalog.', 409);
     }
-    if (!paidCatalog && !sandboxAnchorCode(sku)) {
+    if (!paidCatalog && !isPayPalOrderProduct(sku) && !sandboxAnchorCode(sku)) {
       throw new ApiError('This product is not in the six-product sandbox catalog.', 409);
     }
+    // Public pricing uses the six real SKU codes. Mock checkout deliberately
+    // uses their zero-price counterparts; existing sandbox-SKU callers still work.
+    sku = !paidCatalog && isPayPalOrderProduct(sku)
+      ? SANDBOX_SKU_BY_CODE[sku]
+      : sku;
     const idempotencyKey = `checkout:${runtime.recordProvider}:${user.id}:${sku}:${clientKey}`;
     const { data: existing, error: existingError } = await supabase
       .from('purchases')

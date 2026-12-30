@@ -5,9 +5,9 @@ import {
   splitMaskedForProvider,
   translateMarginCreditCost,
   unicodeLength,
+  validateTargetLanguage,
   type GlossaryInput,
 } from '@/lib/translate-text';
-import { validateTargetLanguage } from '@/lib/translate-pdf';
 
 export type TranslationProviderName = 'google' | 'microsoft';
 export type TranslationProviderResult = {
