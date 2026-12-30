@@ -91,6 +91,68 @@ describe('payment provider framework', () => {
     expect(body).not.toHaveProperty('billing_cycle');
     expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
   });
+  it('accepts the PayPal echo when reference_id is normalized but custom_id matches', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'default', custom_id: 'purchase-1', amount: { currency_code: 'USD', value: '9.99' } }],
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox', PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret',
+    }), asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    expect(checkout.providerReference).toBe('ORDER-1');
+  });
+
+  it('accepts money values returned as JSON numbers without loosening the amount match', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'purchase-1', amount: { currency_code: 'USD', value: 9.99 } }],
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox', PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret',
+    }), asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    expect(checkout.providerReference).toBe('ORDER-1');
+  });
+
+  it('still rejects when neither reference_id nor custom_id matches the purchase', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'default', amount: { currency_code: 'USD', value: '9.99' } }],
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox', PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret',
+    }), asFetch(fetchMock));
+    await expect(provider.createCheckout(checkoutInput)).rejects.toThrow(/does not match the requested purchase \(units=1/);
+  });
+
+  it('rejects a numeric amount that differs from the purchase', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        purchase_units: [{ reference_id: 'purchase-1', amount: { currency_code: 'USD', value: 1 } }],
+        links: [{ rel: 'approve', href: 'https://sandbox.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'sandbox', PAYPAL_TRANSPORT: 'rest',
+      PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret',
+    }), asFetch(fetchMock));
+    await expect(provider.createCheckout(checkoutInput)).rejects.toThrow('does not match the requested purchase');
+  });
+
   it('rejects a PayPal order response with a different amount', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))

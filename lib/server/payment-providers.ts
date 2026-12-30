@@ -94,6 +94,17 @@ function stringField(value: Record<string, unknown> | null, key: string) {
   return typeof field === 'string' && field.trim() ? field.trim() : null;
 }
 
+/**
+ * PayPal documents money values as strings, but some live integrations return
+ * them as JSON numbers. Accept either shape; the value comparison below stays
+ * an exact 2-decimal match, so this never loosens the amount check.
+ */
+function moneyField(value: Record<string, unknown> | null, key: string) {
+  const field = value?.[key];
+  if (typeof field === 'number' && Number.isFinite(field)) return String(field);
+  return typeof field === 'string' && field.trim() ? field.trim() : null;
+}
+
 function mockReference(prefix: string, reference: string) {
   return `${prefix}_${createHash('sha256').update(reference).digest('hex').slice(0, 32)}`;
 }
@@ -292,13 +303,35 @@ export class PayPalRestProvider implements PaymentProvider {
       : [];
     const unit = units.length === 1 ? units[0] : null;
     const returnedAmount = record(unit?.amount ?? null);
-    const returnedValue = stringField(returnedAmount, 'value');
+    const returnedValue = moneyField(returnedAmount, 'value');
     const returnedCurrency = stringField(returnedAmount, 'currency_code');
-    if (!unit || stringField(unit, 'reference_id') !== reference
-      || (stringField(unit, 'custom_id') && stringField(unit, 'custom_id') !== reference)
+    // PayPal echoes custom_id reliably, while some live integrations normalize
+    // reference_id to "default", so either field matching the purchase
+    // reference is accepted. The amount and currency must still equal the
+    // server-side purchase exactly — this check never loosens the money match.
+    const referenceMatches = Boolean(unit)
+      && (stringField(unit, 'reference_id') === reference || stringField(unit, 'custom_id') === reference);
+    if (!unit || !referenceMatches
       || !returnedValue || Number(returnedValue).toFixed(2) !== Number(amount).toFixed(2)
       || returnedCurrency?.toUpperCase() !== currency) {
-      throw new ApiError('PayPal returned an order that does not match the requested purchase.', 502);
+      const diagnostic = {
+        mode: this.config.mode,
+        units: units.length,
+        referenceId: unit ? stringField(unit, 'reference_id') : null,
+        customId: unit ? stringField(unit, 'custom_id') : null,
+        amount: returnedValue,
+        currency: returnedCurrency,
+        status: stringField(data, 'status'),
+      };
+      console.error('[paypal] create order echo mismatch', JSON.stringify(diagnostic));
+      throw new ApiError(
+        'PayPal returned an order that does not match the requested purchase '
+        + `(units=${diagnostic.units}, reference_id=${JSON.stringify(diagnostic.referenceId)}, `
+        + `custom_id=${JSON.stringify(diagnostic.customId)}, amount=${JSON.stringify(diagnostic.amount)}, `
+        + `currency=${JSON.stringify(diagnostic.currency)}, status=${JSON.stringify(diagnostic.status)}, `
+        + `mode=${diagnostic.mode}).`,
+        502,
+      );
     }
     const links = Array.isArray(data.links) ? data.links : [];
     const approval = links.map(record).find((link) => {
