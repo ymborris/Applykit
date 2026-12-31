@@ -29,7 +29,7 @@ npm run dev
 
 Open the local Next.js preview. The development server binds to `0.0.0.0` for the workspace preview.
 
-For Supabase configuration, merge the needed entries from `.env.example` into the ignored `.env.local`; do not overwrite an existing local file. Browser variables must contain only the ApplyKit URL and publishable/legacy anon key. Server API routes additionally need `APPLYKIT_SUPABASE_URL` and `APPLYKIT_SERVICE_ROLE_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`). No service-role value belongs in Git or any `NEXT_PUBLIC_*` variable.
+For Supabase configuration, merge the needed entries from `.env.example` into the ignored `.env.local`; do not overwrite an existing local file. Browser variables must contain only the ApplyKit URL and publishable/legacy anon key. Server API routes additionally need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (canonical; legacy aliases `APPLYKIT_SUPABASE_URL` / `APPLYKIT_SERVICE_ROLE_KEY` and the `NEXT_PUBLIC_SUPABASE_URL` URL fallback are still accepted). The server never falls back to an anon/publishable key. No service-role value belongs in Git or any `NEXT_PUBLIC_*` variable.
 
 Without browser variables, the app remains in local mode and its file tools work without an account. `NEXT_PUBLIC_SITE_URL` is optional for local mock checkout; set the canonical HTTPS origin for a deployed PayPal flow.
 
