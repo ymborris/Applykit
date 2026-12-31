@@ -141,10 +141,9 @@ error. In this repository's setup it is **informational only**:
   previously deleted founder-set vars). If it is ever clicked by accident,
   the `vars` block it adds must be removed again in the repo.
 
-If the banner itself must never appear again, the alternative is to disconnect
-Workers Builds and deploy from **GitHub Actions** (`npx wrangler deploy
---keep-vars` with an API token created by the founder) — push-to-deploy keeps
-working, and Cloudflare's drift banner does not exist outside Workers Builds.
+DECIDED (founder, 2026-12-31): keep Workers Builds and treat the banner as
+informational noise — it clears with the next deploy after any dashboard edit.
+(GitHub Actions deploys remain the documented fallback if this ever changes.)
 
 ## Free-plan limits — verified numbers
 
