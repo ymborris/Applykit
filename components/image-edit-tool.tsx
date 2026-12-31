@@ -6,14 +6,17 @@ import { fileNameWithoutExtension } from '@/lib/format';
 import {
   createImageBatchZip,
   cropImage,
+  resizeCropBox,
   rotateImage,
+  type CropResizeKind,
   type ImageFormat,
 } from '@/lib/image-edit';
 
 export type ImageEditMode = 'crop' | 'rotate' | 'batch';
 type CropMode = 'numeric' | 'box' | 'highlight';
 type CropDrag = {
-  mode: 'draw' | 'move';
+  mode: 'draw' | 'move' | 'resize';
+  kind?: CropResizeKind;
   pointerX: number;
   pointerY: number;
   cropX: number;
@@ -21,6 +24,17 @@ type CropDrag = {
   width: number;
   height: number;
 };
+
+const cropResizeHandles: Array<{ id: CropResizeKind; label: string }> = [
+  { id: 'nw', label: 'Resize from top-left corner' },
+  { id: 'n', label: 'Resize from top edge' },
+  { id: 'ne', label: 'Resize from top-right corner' },
+  { id: 'e', label: 'Resize from right edge' },
+  { id: 'se', label: 'Resize from bottom-right corner' },
+  { id: 's', label: 'Resize from bottom edge' },
+  { id: 'sw', label: 'Resize from bottom-left corner' },
+  { id: 'w', label: 'Resize from left edge' },
+];
 
 function clamp(value: number, min = 0, max = 100) {
   return Math.max(min, Math.min(max, value));
@@ -49,6 +63,7 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
   const [batchFormat, setBatchFormat] = useState<ImageFormat>('image/jpeg');
   const [batchQuality, setBatchQuality] = useState('85');
   const [batchAngle, setBatchAngle] = useState('90');
+  const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
   const cropDrag = useRef<CropDrag | null>(null);
   const imageBoxRef = useRef<HTMLDivElement>(null);
   const rotationDrag = useRef(false);
@@ -81,6 +96,22 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
       if (next.some((file) => !file.type.startsWith('image/'))) { setFiles([]); setError('Choose an image file.'); return; }
       setFiles(next.slice(0, 1));
     }
+  }
+
+  function aspectRatioNumber(): number | null {
+    if (aspect === 'free') return null;
+    if (aspect === 'custom') {
+      const match = customAspect.trim().match(/^(\d+(?:\.\d+)?)\s*[:\/]\s*(\d+(?:\.\d+)?)$/);
+      const ratioWidth = Number(match?.[1]);
+      const ratioHeight = Number(match?.[2]);
+      return match && ratioWidth > 0 && ratioHeight > 0 ? ratioWidth / ratioHeight : null;
+    }
+    const [ratioWidth, ratioHeight] = aspect.split(':').map(Number);
+    return ratioWidth > 0 && ratioHeight > 0 ? ratioWidth / ratioHeight : null;
+  }
+
+  function roundPct(value: number) {
+    return String(Math.round(value * 1000) / 1000);
   }
 
   function centeredCrop(ratioWidth: number, ratioHeight: number) {
@@ -127,6 +158,22 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
     const currentY = clamp(Number(crop.y) || 0);
     const currentWidth = clamp(Number(crop.width) || 1, 1);
     const currentHeight = clamp(Number(crop.height) || 1, 1);
+    const handleElement = (event.target as HTMLElement).closest<HTMLElement>('[data-crop-resize]');
+    const handleKind = handleElement?.getAttribute('data-crop-resize') as CropResizeKind | null;
+    if (handleKind) {
+      cropDrag.current = {
+        mode: 'resize',
+        kind: handleKind,
+        pointerX: point.x,
+        pointerY: point.y,
+        cropX: current,
+        cropY: currentY,
+        width: Math.min(currentWidth, 100 - current),
+        height: Math.min(currentHeight, 100 - currentY),
+      };
+      stage.setPointerCapture(event.pointerId);
+      return;
+    }
     const inside = Boolean((event.target as HTMLElement).closest('[data-crop-handle]')) || (
       point.x >= current && point.y >= currentY && point.x <= current + currentWidth && point.y <= currentY + currentHeight
     );
@@ -181,6 +228,20 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
         y: String(clamp(start.cropY + deltaY, 0, 100 - height)),
         width: String(width), height: String(height),
       });
+      return;
+    }
+    if (start.mode === 'resize' && start.kind) {
+      const ratio = aspectRatioNumber();
+      const box = resizeCropBox(
+        { x: start.cropX, y: start.cropY, width: start.width, height: start.height },
+        start.kind,
+        pointerX - start.pointerX,
+        pointerY - start.pointerY,
+        {
+          aspect: ratio && imageDims ? { ratio, sourceWidth: imageDims.width, sourceHeight: imageDims.height } : null,
+        },
+      );
+      setCrop({ x: roundPct(box.x), y: roundPct(box.y), width: roundPct(box.width), height: roundPct(box.height) });
       return;
     }
     const width = final ? Math.max(1, Math.abs(pointerX - start.pointerX)) : Math.abs(pointerX - start.pointerX);
@@ -307,8 +368,14 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
           onPointerCancel={endCrop}
           onLostPointerCapture={() => { cropDrag.current = null; }}
         >
-          <img src={previewUrl} alt="Selected upload preview" style={previewStyle} draggable={false} />
-          <div className="crop-selection" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%` }} aria-label="Drag inside to move the crop box; drag outside to draw a new box">
+          <img src={previewUrl} alt="Selected upload preview" style={previewStyle} draggable={false} onLoad={(event) => setImageDims({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
+          <div className="crop-selection" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%` }} aria-label="Drag inside to move the crop box; drag an edge or corner handle to resize; drag outside to draw a new box">
+            {cropResizeHandles.map((handle) => <span
+              key={handle.id}
+              className={`crop-handle crop-handle-${handle.id}`}
+              data-crop-resize={handle.id}
+              aria-label={handle.label}
+            />)}
             <span className="crop-move-handle" data-crop-handle aria-hidden="true" />
           </div>
         </div>
@@ -321,7 +388,7 @@ export function ImageEditTool({ mode }: { mode: ImageEditMode }) {
       >
         <img src={previewUrl} alt="Selected upload preview" style={previewStyle} />
       </div> : <div className="preview-wrap"><div className="preview-placeholder">Your image preview will appear here.</div></div>}
-      {interactiveCrop ? <p className="small muted">Drag inside the box to move it, or drag outside to draw a new box. {cropMode === 'highlight' ? 'The area outside the box is highlighted.' : 'The selected box will be cropped.'} Numeric fields remain available for precise adjustments.</p> : null}
+      {interactiveCrop ? <p className="small muted">Drag inside the box to move it, drag an edge or corner handle to resize it, or drag outside to draw a new box. {cropMode === 'highlight' ? 'The area outside the box is highlighted.' : 'The selected box will be cropped.'} {aspect !== 'free' ? 'Resizing keeps the selected aspect ratio.' : ''} Numeric fields remain available for precise adjustments.</p> : null}
       {rotationEnabled ? <p className="small muted">The preview rotates live. Drag around the image or enter a custom angle; the downloaded canvas uses the same angle.</p> : null}
       {resultUrl && mode !== 'batch' ? <div className="result-image-preview"><h3>Processed image</h3><img src={resultUrl} alt="Processed result preview" /></div> : null}
       {result ? <div className="notice notice-success" style={{ marginTop: 16 }}><strong>Ready to download</strong><p className="small">{resultMeta} · {formatBytes(result.size)} · {result.type}</p></div> : <p className="small muted">Process the image to see its output.</p>}<div className="divider" /><p className="small muted">Batch outputs are packaged in a ZIP. Review crop, rotation, dimensions, and usage rights before sharing.</p>

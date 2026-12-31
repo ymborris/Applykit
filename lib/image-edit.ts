@@ -56,6 +56,89 @@ export function normalizeCrop(crop: CropFraction, sourceWidth: number, sourceHei
   };
 }
 
+export type CropResizeKind = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+export type CropBoxPercent = { x: number; y: number; width: number; height: number };
+
+function clampPercent(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * Resize a crop box (percent of the preview) from an edge or corner handle,
+ * mirroring the passport manual-crop mechanism: the untouched edges stay
+ * anchored, the box never leaves the 0-100 stage, and width/height never drop
+ * below the minimum. With an aspect lock, the dimension the handle drives is
+ * kept and the perpendicular dimension is re-fitted in source-pixel space, so
+ * the ratio stays true for non-square images.
+ */
+export function resizeCropBox(
+  orig: CropBoxPercent,
+  kind: CropResizeKind,
+  dx: number,
+  dy: number,
+  options: {
+    aspect?: { ratio: number; sourceWidth: number; sourceHeight: number } | null;
+    min?: { width: number; height: number };
+  } = {},
+): CropBoxPercent {
+  const minW = options.min?.width ?? 1;
+  const minH = options.min?.height ?? 1;
+  const leftEdge = kind.includes('w');
+  const rightEdge = kind.includes('e');
+  const topEdge = kind.includes('n');
+  const bottomEdge = kind.includes('s');
+  let { x, y, width, height } = orig;
+  if (leftEdge) {
+    x = clampPercent(orig.x + dx, 0, orig.x + orig.width - minW);
+    width = orig.x + orig.width - x;
+  }
+  if (rightEdge) width = clampPercent(orig.width + dx, minW, 100 - orig.x);
+  if (topEdge) {
+    y = clampPercent(orig.y + dy, 0, orig.y + orig.height - minH);
+    height = orig.y + orig.height - y;
+  }
+  if (bottomEdge) height = clampPercent(orig.height + dy, minH, 100 - orig.y);
+
+  const aspect = options.aspect;
+  if (aspect && aspect.ratio > 0 && aspect.sourceWidth > 0 && aspect.sourceHeight > 0) {
+    const heightPerWidth = aspect.sourceWidth / (aspect.ratio * aspect.sourceHeight);
+    const widthPerHeight = 1 / heightPerWidth;
+    if (leftEdge || rightEdge) {
+      height = width * heightPerWidth;
+      const maxY = topEdge && !bottomEdge ? orig.y + orig.height : 100 - y;
+      if (height > maxY) {
+        height = maxY;
+        width = height * widthPerHeight;
+        if (leftEdge && !rightEdge) x = orig.x + orig.width - width;
+      }
+      if (height < minH) {
+        height = minH;
+        width = height * widthPerHeight;
+        if (leftEdge && !rightEdge) x = orig.x + orig.width - width;
+      }
+      if (topEdge && !bottomEdge) y = orig.y + orig.height - height;
+    } else {
+      width = height * widthPerHeight;
+      const maxX = 100 - x;
+      if (width > maxX) {
+        width = maxX;
+        height = width * heightPerWidth;
+      }
+      if (width < minW) {
+        width = minW;
+        height = width * heightPerWidth;
+      }
+      if (topEdge && !bottomEdge) y = orig.y + orig.height - height;
+    }
+  }
+
+  x = clampPercent(x, 0, 100);
+  y = clampPercent(y, 0, 100);
+  width = clampPercent(width, minW, 100 - x);
+  height = clampPercent(height, minH, 100 - y);
+  return { x, y, width, height };
+}
+
 export async function cropImage(file: Blob, crop: CropFraction, format: ImageFormat = 'image/png', quality = 0.92): Promise<ImageEditResult> {
   validateFormat(format); validateQuality(quality);
   const source = await loadImageFile(file);
