@@ -59,4 +59,4 @@ See [`docs/NETLIFY_ENV.md`](docs/NETLIFY_ENV.md) for the complete ready-to-paste
 
 ## Supabase
 
-See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, payment schema, auth redirect settings, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project.
+See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, payment schema, auth redirect settings, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project..
