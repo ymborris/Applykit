@@ -7,23 +7,14 @@
   //   Build command:  npm run cf:build
   //   Deploy command: npx wrangler deploy
   //
-  // TEXT VARS vs SECRETS: the non-secret `vars` below are synced from the
-  // founder-approved dashboard values (2026-12-31) and are the source of
-  // truth for TEXT variables — every deploy replaces the worker's dashboard
-  // text vars with this list. Never add a secret value here; SECRET-type
-  // variables (API keys, service-role keys, PayPal credentials) live only in
-  // the Cloudflare dashboard and survive every deploy untouched. To change a
-  // text var, edit this file and push.
-  //
-  // Staging posture below mirrors the founder-set dashboard values verbatim
-  // (corrections 2026-12-31, founder instruction: never delete or edit a
-  // founder-set configuration — sync only what the founder states):
-  // PAYMENT_PROVIDER=paypal (PayPal REST provider) with PAYPAL_MODE=sandbox
-  // (sandbox endpoints/credentials) and ALLOW_LIVE_PAYMENTS=false — safe on a
-  // public URL; flips to live only when the founder migrates fully.
-  // PAYPAL_SANDBOX_WEBHOOK_ID, PAYPAL_LIVE_WEBHOOK_ID and RESEND_API_KEY are
-  // SECRET-type dashboard variables and survive every deploy. Values of
-  // secrets are never stored in this repository.
+  // VARIABLES: this config intentionally defines NO `vars`. Founder decision
+  // (2026-12-31): the founder manages ALL variables — text and secret — in
+  // the Cloudflare dashboard (Settings → Variables and Secrets). With no
+  // `vars` block, every deploy preserves every dashboard variable untouched
+  // and Cloudflare has nothing to reconcile, so no sync warnings appear.
+  // Never re-add a `vars` block to this file: it would make the config the
+  // source of truth for text variables and delete dashboard text vars not in
+  // it. Founder rule: never delete or edit a founder-set configuration.
   "$schema": "node_modules/wrangler/config-schema.json",
   // The default environment must match the worker connected to this repository
   // in the Cloudflare dashboard (founder connected "applykit").
@@ -38,54 +29,17 @@
   "observability": {
     "enabled": true
   },
-  "vars": {
-    "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
-    "NEXT_PUBLIC_SITE_URL": "https://applykit.btaleteh.workers.dev",
-    "PAYMENT_PROVIDER": "paypal",
-    "PAYPAL_MODE": "sandbox",
-    "PAYPAL_TRANSPORT": "rest",
-    "ALLOW_LIVE_PAYMENTS": "false",
-    "AI_PROVIDER": "auto",
-    "AI_PROVIDER_ORDER": "grok,gemini,openai",
-    "AI_AUTO_FALLBACK": "true",
-    "EMAIL_PROVIDER": "resend",
-    "ALLOW_EMAIL_SEND": "true",
-    "EMAIL_FROM": "support@ymlux.shop"
-  },
   "env": {
     "production": {
       "name": "applykit-production",
-      // Same build output, same runtime flags. Text vars below mirror staging
-      // except NEXT_PUBLIC_SITE_URL (the canonical production origin), so
-      // promoting this environment later is flip-only. Secrets for production
-      // are entered once in the Cloudflare dashboard under this environment.
+      // Same build output, same runtime flags. Variables for production are
+      // managed in the Cloudflare dashboard under this environment.
       "assets": {
         "binding": "ASSETS",
         "directory": ".open-next/assets"
       },
       "observability": {
         "enabled": true
-      },
-      "vars": {
-        "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
-        "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
-        "NEXT_PUBLIC_SITE_URL": "https://applykit.ymlux.shop",
-        // Production-on-Cloudflare mirrors the current Netlify production
-        // truth (PayPal live REST + ALLOW_LIVE_PAYMENTS=true); this env only
-        // deploys via the manual approved command. The NODE_ENV=production
-        // gate and the live credential secrets must also be present for live
-        // checkout to activate.
-        "PAYMENT_PROVIDER": "paypal",
-        "PAYPAL_MODE": "live",
-        "PAYPAL_TRANSPORT": "rest",
-        "ALLOW_LIVE_PAYMENTS": "true",
-        "AI_PROVIDER": "auto",
-        "AI_PROVIDER_ORDER": "grok,gemini,openai",
-        "AI_AUTO_FALLBACK": "true",
-        "EMAIL_PROVIDER": "resend",
-        "ALLOW_EMAIL_SEND": "true",
-        "EMAIL_FROM": "support@ymlux.shop"
       }
     }
   }

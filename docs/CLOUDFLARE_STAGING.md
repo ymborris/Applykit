@@ -2,7 +2,7 @@
 
 Status: **connected and live** — the founder connected the repository in the
 Cloudflare dashboard (2026-12-30), so every push to the connected branch now
-triggers a free staging deploy to the `applykit-staging` worker. Set the
+triggers a free staging deploy to the `applykit` worker. Set the
 environment variable names from the list below in the Cloudflare UI to enable
 accounts and paid flows on staging.
 Netlify remains the production-only target: **Netlify automatic deploys and
@@ -67,60 +67,61 @@ manual production deploy only (53 team credits left, reserved).**
 5. Save. Every pushed commit to the connected branch now deploys to free
    staging automatically — unlimited iteration, zero team credits burned.
 
-## Environment variables — text vars synced in `wrangler.jsonc`, secrets dashboard-only
+## Environment variables — founder-managed in the Cloudflare dashboard
 
-**Text (non-secret) variables are now maintained in `wrangler.jsonc`** (staging:
-top-level `vars`; production: `env.production.vars`). They were synced from the
-founder-approved dashboard values on 2026-12-31. Every deploy replaces the
-worker's dashboard TEXT variables with that list — so **edit text vars in
-`wrangler.jsonc` and push; do not edit them in the dashboard** (a dashboard
-text var that is not in the synced list is deleted by the next deploy).
+Founder decision (2026-12-31): **the founder manages ALL variables himself.**
+`wrangler.jsonc` intentionally contains **no `vars` block**, so:
 
-- Staging worker: `applykit` at https://applykit.btaleteh.workers.dev
-- Production env: `applykit-production`, `NEXT_PUBLIC_SITE_URL` =
-  `https://applykit.ymlux.shop`
+- Every deploy preserves every dashboard variable untouched (text and secret).
+- Cloudflare has nothing to reconcile → no "sync the wrangler" warnings.
+- To change a value, edit it in the dashboard; no repo change is needed.
 
-Synced text var names (values live in `wrangler.jsonc`):
+Reference — variable NAMES the code reads (values are the founder's own,
+entered in the dashboard; never stored in this repository):
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key — public by design)
-- `NEXT_PUBLIC_SITE_URL`
-- `PAYMENT_PROVIDER` (`paypal` — PayPal REST provider in both), `PAYPAL_MODE`
-  (staging: `sandbox`; production env: `live`), `PAYPAL_TRANSPORT` (`rest`),
-  `ALLOW_LIVE_PAYMENTS` (staging: `false`; production env: `true`) — staging
-  runs the real PayPal provider against sandbox endpoints until the founder
-  migrates to Cloudflare fully
-- `AI_PROVIDER`, `AI_PROVIDER_ORDER` (founder order: `grok,gemini,openai`),
-  `AI_AUTO_FALLBACK`
+Text/runtime (Settings → Variables and Secrets), as founder-configured:
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `NEXT_PUBLIC_SITE_URL`
+- `PAYMENT_PROVIDER` (`paypal`), `PAYPAL_MODE` (staging: `sandbox`),
+  `PAYPAL_TRANSPORT` (`rest`), `ALLOW_LIVE_PAYMENTS` (staging: `false`)
+- `AI_PROVIDER`, `AI_PROVIDER_ORDER` (`grok,gemini,openai`), `AI_AUTO_FALLBACK`
 - `EMAIL_PROVIDER` (`resend`), `ALLOW_EMAIL_SEND` (`true`),
   `EMAIL_FROM` (`support@ymlux.shop`)
-- `MICROSOFT_TRANSLATE_REGION` (omitted — not set)
+- `MICROSOFT_TRANSLATE_REGION` (optional)
 
-Founder rule (2026-12-31): **never delete or edit a founder-set configuration.
-Values are synced only from what the founder states — never inferred — and the
-founder confirms the complete var list before each deploy.**
-
-**Secret-type variables stay dashboard-only forever** (Workers → applykit →
-Settings → Variables and Secrets → type "Secret"). Secrets survive every
-deploy. Required secret names:
+Secrets (Settings → Variables and Secrets → type "Secret" — secrets survive
+every deploy and were never affected by the earlier sync):
 
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `PAYMENT_PROVIDER` (= `paypal`), `PAYPAL_MODE`, `PAYPAL_TRANSPORT` (= `rest`)
-- `PAYPAL_LIVE_CLIENT_ID`, `PAYPAL_LIVE_CLIENT_SECRET`,
-  `PAYPAL_LIVE_WEBHOOK_ID`, `ALLOW_LIVE_PAYMENTS`
-- `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK`
-- `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`
-- `GOOGLE_TRANSLATE_API_KEY` or `MICROSOFT_TRANSLATE_API_KEY`,
-  `MICROSOFT_TRANSLATE_REGION`
-- `SERPER_API_KEY`
-- `RESEND_API_KEY` (transactional email sending)
-- `PAYMENT_WEBHOOK_SECRET` (only needed if the generic sandbox HMAC webhook is
-  ever used again)
+- `PAYPAL_SANDBOX_WEBHOOK_ID`, `PAYPAL_LIVE_WEBHOOK_ID` — re-add these two
+  under these exact names if they were lost (see note below)
+- `PAYPAL_SANDBOX_CLIENT_ID`, `PAYPAL_SANDBOX_CLIENT_SECRET` (needed for
+  staging PayPal sandbox checkout), `PAYPAL_LIVE_CLIENT_ID`,
+  `PAYPAL_LIVE_CLIENT_SECRET` (production)
+- `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY` (exact names — the code
+  reads these, so a key stored under a different name is invisible to the app)
+- `GOOGLE_TRANSLATE_API_KEY` or `MICROSOFT_TRANSLATE_API_KEY`, `SERPER_API_KEY`
+- `RESEND_API_KEY`
+- `PAYMENT_WEBHOOK_SECRET` (only if the generic sandbox HMAC webhook is ever
+  used again)
 
-Important: never set real PayPal live secrets on the staging worker — staging
-runs unauthenticated public traffic. Staging can omit the PayPal variables
-entirely (checkout then fails closed with "not configured", which is the
-correct honest behaviour).
+Webhook-ID note (2026-12-31): the founder reported the webhook IDs as
+"missend" — if they had been entered as TEXT-type variables, the earlier
+config-sync deploys deleted them (text vars outside the synced list were
+removed). Re-add them once as **Secret**-type; after re-adding, no deploy can
+ever touch them because the config has no `vars` block.
+
+Build-time note: `NEXT_PUBLIC_*` values are inlined into client bundles at
+BUILD time. The dashboard runtime variables above cover server code; to have
+the values available during `npm run cf:build` as well, set the same
+`NEXT_PUBLIC_*` names under **Workers → applykit → Settings → Builds → Build
+variables** (founder-managed, same values). Without them, server rendering
+still works but the browser-side Supabase client renders the honest "Local
+mode" notices.
+
+Founder rule (2026-12-31): **never delete or edit a founder-set
+configuration, and never infer values — the founder owns every variable.**
 
 ## Free-plan limits — verified numbers
 
