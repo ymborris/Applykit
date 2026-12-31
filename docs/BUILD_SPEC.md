@@ -953,9 +953,11 @@ against the production build), and guests see sign-in prompts instead of gates.
 remotely):** migrations 000012, 000013, 000014, 000015 (drift reconcile), 000016
 (fail-closed payments), and `owner_all_tools` ARE applied remotely as recorded
 on 2026-12-30. Earlier session notes listing 000013/000014 as pending remote
-application were stale. **The only local-only migration is
-`20261228000018_ai_generation_unlock.sql`**, which must be applied verbatim
-remotely before any AI unit can be activated.
+application were stale. `20261228000018_ai_generation_unlock.sql` was applied
+remotely on 2026-12-31 (verified: cache/budget/preview tables + activation
+RPCs live, all units fail-closed). Migrations 000021 (site settings, contact,
+site-assets bucket, AI peek) and 000022 (promotions, AI tiers) are applied
+and verified remotely as well.
 
 ## §20 Promotions and the two-tier AI system (2026-12-31)
 
