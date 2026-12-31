@@ -50,17 +50,20 @@ manual production deploy only (53 team credits left, reserved).**
    repository** (or Manage → Build → Connect on an existing Worker).
 2. Authorize GitHub and pick the `ymborris/Applykit` repository and the
    `arena/cb5f7dbd-applykit` branch (after merge: `main`).
-3. Build settings:
-   - **Deploy command:** `npx wrangler deploy` (Workers Builds runs the
-     OpenNext build first — set **Build command** to
-     `npm run cf:build`, or let the dashboard run the deploy command only if
-     the build is done in CI).
-   - **Build watch paths:** include `src/**`, `app/**`, `components/**`,
-     `lib/**`, `public/**`, `package-lock.json`, `wrangler.jsonc`,
-     `next.config.ts`, `open-next.config.ts`.
-4. Choose the **applykit-staging** worker for pushes (the default environment
-   in `wrangler.jsonc`). Production deploys stay manual
-   (`npm run cf:deploy:production`) until the founder decides otherwise.
+3. Build settings (Workers Builds → Settings → Builds & deployments):
+   - **Build command:** `npm run cf:build`
+   - **Deploy command:** `npx wrangler deploy`
+   Both fields are dashboard settings and cannot be set from the repository.
+   The first deploy failed with "Could not find compiled Open Next config"
+   because only the deploy command was configured — OpenNext never builds on
+   deploy, so the build command is mandatory. A warning about multiple
+   environments is cosmetic: with no `--env` flag, `npx wrangler deploy`
+   targets the top-level (staging) environment, which is what staging pushes
+   should do.
+4. The worker name in the default environment of `wrangler.jsonc` is
+   **`applykit`**, matching the worker the founder connected. Production
+   deploys stay manual (`npm run cf:deploy:production`, worker
+   `applykit-production`) until the founder decides otherwise.
 5. Save. Every pushed commit to the connected branch now deploys to free
    staging automatically — unlimited iteration, zero team credits burned.
 
