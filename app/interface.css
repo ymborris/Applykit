@@ -13,7 +13,7 @@
 }
 
 body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), transparent 28rem), var(--canvas); }
-.site-header { box-shadow: 0 4px 18px rgba(21, 35, 63, 0.035); }
+.site-header { position: relative; z-index: 60; box-shadow: 0 4px 18px rgba(21, 35, 63, 0.035); }
 .brand-mark { background: linear-gradient(145deg, #7474e8, #4545b5); box-shadow: 0 5px 14px rgba(87, 87, 214, 0.2); }
 .brand-mark svg { width: 22px; height: 22px; }
 .main-nav a { padding: 7px 9px; border-radius: 8px; transition: color 120ms ease, background 120ms ease; }
@@ -363,7 +363,7 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 /* Shared role-aware navigation, grouped catalog, and tool shell. */
 .main-nav a { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .main-nav a svg, .mobile-nav a svg, .tool-sidebar a svg, .site-footer nav a svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.mobile-menu-button { display: none; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; }
+.mobile-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; }
 .mobile-menu-button svg { width: 22px; height: 22px; }
 .mobile-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 14px; }
 .mobile-nav a { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; }
@@ -431,3 +431,37 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
   .tool-breadcrumb { align-items: flex-start; }
   .breadcrumb-trail { font-size: 12px; }
 }
+
+/* Desktop options menu: vertical unlock panel + header Pricing link (founder request). */
+.header-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.header-pricing { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.header-pricing:hover, .header-pricing.active { background: var(--primary-soft); border-color: var(--primary); }
+.header-inner { gap: 12px; }
+.header-options-panel { position: absolute; top: calc(100% + 8px); right: max(20px, calc((100% - 1120px) / 2)); z-index: 70; width: 264px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 18px 42px rgba(21, 35, 63, 0.16); }
+.header-options-panel a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 9px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.header-options-panel a:hover, .header-options-panel a.active { color: var(--primary); background: var(--primary-soft); }
+.header-options-panel a svg { width: 16px; height: 16px; flex: 0 0 auto; }
+@media (max-width: 1050px) {
+  .header-options-panel { display: none; }
+  .header-actions { margin-left: 0; }
+}
+
+/* The static vertical tool navigation touches the left viewport edge on
+   desktop (founder request): shift only the sidebar out of the centered
+   container; the grid track and the content column stay unchanged. */
+@media (min-width: 1051px) {
+  .tool-shell-layout > .tool-sidebar { margin-left: calc((min(1120px, 100vw - 40px) - 100vw) / 2); }
+}
+
+/* Europass preview fix: table cells must wrap at word boundaries, never
+   scatter letter-by-letter; the mini template card gets compact cells. */
+.cv-eu-label, .cv-eu-value { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.cv-document-mini .cv-eu-label, .cv-document-mini .cv-eu-value { padding: 2px 4px; font-size: 8px; line-height: 1.3; overflow-wrap: normal; }
+.cv-document-mini .cv-eu-label { width: 58px; }
+
+/* Founder-requested UI additions: promo pricing, footer legal row, header logo. */
+.pricing-original-price { color: var(--muted); font-size: 12px; font-weight: 600; }
+.footer-legal { display: flex; gap: 14px; margin-top: 10px; }
+.footer-legal a { color: var(--muted); font-size: 12px; font-weight: 700; }
+.footer-legal a:hover { color: var(--primary); }
+.brand-mark img { width: 22px; height: 22px; object-fit: contain; border-radius: 6px; }

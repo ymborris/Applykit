@@ -73,3 +73,31 @@ export function parseAiGrammarRewrite(text: string): { corrected: string; change
   const changes = changesSection.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('-'));
   return { corrected: head || normalized.trim(), changes };
 }
+
+const PEEK_STOP_WORDS = new Set(['the', 'and', 'a', 'of', 'to', 'in', 'is', 'that', 'it', 'was', 'for', 'on', 'are', 'as', 'with', 'this', 'be', 'by', 'from', 'or', 'an', 'which', 'their', 'has', 'have', 'were', 'not', 'but', 'they', 'we', 'you', 'he', 'she', 'its', 'at', 'also']);
+
+/**
+ * Picks the most distinctive sentences for web search: longer sentences built
+ * mostly from content words are likeliest to match real sources verbatim.
+ * Shared by the free AI plagiarism peek route and its tests.
+ */
+export function distinctiveQueries(text: string, limit = 3): string[] {
+  const sentences = text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 40);
+  const scored = sentences.map((sentence) => {
+    const words = sentence.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+    const content = words.filter((word) => !PEEK_STOP_WORDS.has(word));
+    const ratio = words.length ? content.length / words.length : 0;
+    return { sentence, score: content.length * 2 + ratio * 10 };
+  }).sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  const queries: string[] = [];
+  for (const { sentence } of scored) {
+    const query = `"${sentence.slice(0, 140).trim()}"`;
+    const key = query.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    queries.push(query);
+    if (queries.length >= limit) break;
+  }
+  return queries;
+}

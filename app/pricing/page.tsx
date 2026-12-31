@@ -5,6 +5,8 @@ import { PricingClient } from '@/components/pricing-client';
 import { getProductCatalog } from '@/lib/server/product-catalog';
 import { getServerSupabase } from '@/lib/server-supabase';
 import { getPaymentRuntime } from '@/lib/server/payment-providers';
+import { applyDiscountPercent } from '@/lib/pricing';
+import { getSiteSettings } from '@/lib/server/site-settings';
 import { PAYPAL_ORDER_PRODUCT_CODES } from '@/src/lib/pricing';
 import { SANDBOX_SKU_BY_CODE } from '@/src/lib/monetization';
 import {
@@ -56,6 +58,8 @@ export default async function PricingPage() {
     loadError = caught instanceof Error ? caught.message : objectMessage || 'The product catalog is unavailable.';
   }
   try { runtime = getPaymentRuntime(); } catch { runtime = null; }
+  const settings = await getSiteSettings();
+  const discount = settings.discountPercent;
 
   const realBySku = new Map(realRows.map((product) => [product.sku, product]));
   const sandboxBySku = new Map(sandboxRows.map((product) => [product.sku, product]));
@@ -82,15 +86,18 @@ export default async function PricingPage() {
 
   return <ToolShell icon="credits" eyebrow="PRICING / ONE-TIME PRODUCTS" title="Simple, transparent pricing" description="Choose credits or a fixed-term pass once. Public prices and checkout both come from ApplyKit’s database catalog; no subscription or auto-renew is created.">
     {loadError ? <div className="notice notice-warning pricing-notice"><strong>Catalog unavailable</strong><p className="small">{loadError} Buy actions remain disabled until the server catalog and payment controls are configured.</p></div> : null}
+    {discount > 0 ? <div className="notice notice-success pricing-notice"><strong>Promotion active — {discount}% off applied automatically at checkout</strong><p className="small">{settings.promoText || 'The discounted amount below is exactly what PayPal charges; no code needed.'}</p></div> : null}
+    {settings.promoText && discount === 0 ? <div className="notice notice-secondary pricing-notice"><strong>{settings.promoText}</strong></div> : null}
     <div className="notice notice-secondary pricing-notice"><strong>Six real one-time products</strong><p className="small">Real PayPal checkout requires an active, positive-price, founder-approved database row and server-side order verification. The separate zero-price mock catalog is only an explicit sandbox exception; it never represents a real charge.</p></div>
     <div className="grid-3 pricing-product-grid">{cards.map((card) => {
       const product = card.display;
       const showRealPrice = card.realUsable && (card.real?.price !== undefined);
-      const price = showRealPrice ? card.real!.price : card.mock && card.sandbox ? 0 : product?.price;
+      const basePrice = showRealPrice ? card.real!.price : card.mock && card.sandbox ? 0 : product?.price;
+      const price = basePrice === null || basePrice === undefined ? basePrice : applyDiscountPercent(Number(basePrice), discount);
       return <article className="card pricing-product" key={card.sku} data-product-sku={card.sku}>
         <span className={`pill ${card.buyable ? 'pill-success' : 'pill-pending'}`}>{card.mock ? 'SANDBOX TEST' : card.realUsable ? 'REAL PRODUCT' : 'CATALOG UNAVAILABLE'}</span>
         <h3>{product ? productDisplayName(product) : card.sku}</h3>
-        <strong className="pricing-price">{price === null || price === undefined ? 'Unavailable' : money(price)}</strong>
+        <strong className="pricing-price">{price === null || price === undefined ? 'Unavailable' : money(price)}{discount > 0 && basePrice ? <span className="pricing-original-price"> <s>{money(Number(basePrice))}</s></span> : null}</strong>
         <p className="small">{product?.product_type === 'credits' ? `${product.credit_quantity} credit${product.credit_quantity === 1 ? '' : 's'} · no expiry` : product ? `${product.interval_days ?? '—'}-day pass · no auto-renew` : 'Product terms are not configured'}</p>
         <p className="small muted">{card.mock ? `Sandbox test only${showRealPrice ? ` · real catalog price ${money(card.real!.price)}` : ''}` : card.approved ? 'Founder approval recorded' : 'Not publicly purchasable until approved'}</p>
         <PricingClient sku={card.sku} enabled={card.buyable} mode={card.mock ? 'sandbox' : 'paypal'} reason={card.reason} />

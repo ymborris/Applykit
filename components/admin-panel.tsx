@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { SupabaseAuth } from '@/components/supabase-auth';
 import { AdminOperations } from '@/components/admin-operations';
 import { AdminAiControls } from '@/components/admin-ai-controls';
+import { AdminSiteSettings } from '@/components/admin-site-settings';
 import { Icon } from '@/components/icons';
 import { useSupabaseSession } from '@/lib/use-supabase-session';
 
@@ -289,9 +290,12 @@ export function AdminPanel() {
         <a href="#owner-catalog-controls">Catalog toggles</a>
         <a href="#owner-email-access">Email access grants</a>
         <a href="#credits-dashboard">Users &amp; Netlify monitoring</a>
+        <a href="#site-settings">Site design &amp; content</a>
         <a href="#hosting-snapshots">Hosting snapshots</a>
       </nav>
       <AdminOperations client={client} session={session} isOwner={isOwner} onChanged={() => setRefreshKey((key) => key + 1)} />
+
+      <AdminSiteSettings client={client} onChanged={() => setRefreshKey((key) => key + 1)} />
 
       <section className="card">
         <h2>Platform features</h2>

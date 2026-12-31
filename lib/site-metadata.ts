@@ -6,6 +6,10 @@ export const DEFAULT_SITE_URL = 'https://applykit.ymlux.shop';
 /** Public, indexable pages. Account, admin, billing, dashboard, and API routes are excluded. */
 export const publicRoutes = [
   { path: '/' },
+  { path: '/contact' },
+  { path: '/legal/terms-of-use' },
+  { path: '/legal/usage-policy' },
+  { path: '/legal/cookie-policy' },
   { path: '/job-seekers' },
   { path: '/pricing' },
   { path: '/application-bundle' },

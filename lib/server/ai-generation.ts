@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { AiInputError } from '@/lib/ai-policy';
 import { AiUnavailableError, generateAiText } from '@/lib/server/ai-providers';
 import { aiUnitSpec, type AiGenerationInput } from '@/lib/server/ai-tasks';
+import { getAiPromptOverride } from '@/lib/server/site-settings';
 import { countWords } from '@/lib/ai-shared';
 
 export { countWords };
@@ -163,7 +164,13 @@ export async function runAiGeneration(downloadId: string, input: AiGenerationInp
   try {
     steps.push('provider-call');
     const generate = deps.generate ?? generateAiText;
-    const result = await generate(spec.buildPrompt(input), { maxTokens: spec.maxTokens, temperature: spec.temperature });
+    // Founder-set per-unit prompt guidance (site_settings key
+    // ai_prompt_overrides) is appended after the built-in anti-fabrication
+    // instructions, so the overrides can adjust tone and formatting but never
+    // weaken the honesty rules.
+    const guidance = await getAiPromptOverride(input.unit);
+    const prompt = guidance ? `${spec.buildPrompt(input)}\nFOUNDER GUIDANCE (tone and formatting only; all rules above still apply):\n${guidance}` : spec.buildPrompt(input);
+    const result = await generate(prompt, { maxTokens: spec.maxTokens, temperature: spec.temperature });
     steps.push('cache-store');
     await db.rpc('put_ai_generation_cache', {
       p_unit: input.unit,
