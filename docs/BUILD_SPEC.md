@@ -956,3 +956,27 @@ on 2026-12-30. Earlier session notes listing 000013/000014 as pending remote
 application were stale. **The only local-only migration is
 `20261228000018_ai_generation_unlock.sql`**, which must be applied verbatim
 remotely before any AI unit can be activated.
+
+## §20 Promotions and the two-tier AI system (2026-12-31)
+
+- **Promotions** (`promotions` table, migration 000022): discount codes and
+  pricing-page banners, each with a day window or infinite. Founder manages
+  create/edit/delete in `/admin` → Promotions. Checkout applies the best
+  active discount server-side (GREATEST of promotions and the legacy
+  `discount_percent` setting), recorded in `product_snapshot` as
+  `list_price` + `discount_percent`; the pricing display uses the same rule.
+- **Two-tier AI (invisible to visitors):** Tier 1 "free" runs on the
+  founder's free-tier provider keys with no budget accounting — global
+  `ai_free_enabled` switch plus per-unit `free_status` on
+  `provider_unit_controls` (`set_ai_free_unit_control`, no spike required).
+  Tier 2 "reserve" is the measured-cost monthly-budget system — master
+  switch `ai_reserve_enabled` plus the existing spike-gated activation. Paid
+  routes (`/api/ai/generate` via `runAiGeneration`) and the free previews
+  (`paraphrase-preview`, `plagiarism-peek`) decide the tier per call; a
+  free-tier provider failure (quota exhausted) escalates to the reserve
+  automatically. Visitors pay the same credits either way and never see
+  which tier served them. Rate limits apply in both tiers (free-tier rows
+  are recorded at zero cost so budget sums are unaffected).
+- **Hosting snapshots retired** (Netlify migration pending): the admin
+  section, `/admin/hosting`, and its navigation were removed; the
+  `credit_snapshots` table and its data are untouched.

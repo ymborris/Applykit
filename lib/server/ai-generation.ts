@@ -3,6 +3,7 @@ import { AiInputError } from '@/lib/ai-policy';
 import { AiUnavailableError, generateAiText } from '@/lib/server/ai-providers';
 import { aiUnitSpec, type AiGenerationInput } from '@/lib/server/ai-tasks';
 import { getAiPromptOverride } from '@/lib/server/site-settings';
+import { decideAiTier, getAiTierFlags, type AiTierFlags } from '@/lib/server/ai-tiers';
 import { countWords } from '@/lib/ai-shared';
 
 export { countWords };
@@ -49,6 +50,8 @@ export type AiDatabase = {
 };
 
 export type AiGenerationDeps = {
+  /** Optional pre-fetched tier flags (tests inject them to stay hermetic). */
+  tierFlags?: AiTierFlags;
   db: AiDatabase;
   userId: string;
   now?: () => Date;
@@ -116,10 +119,19 @@ export async function runAiGeneration(downloadId: string, input: AiGenerationInp
     throw new AiInputError('The AI reservation is missing or changed. Start the export again.');
   }
 
-  // 2. Provider unit must be active with a passed spike, evidence, and budget.
-  steps.push('assert-active');
-  const assertResult = await db.rpc('assert_provider_unit_active', { p_unit: input.unit });
-  if (assertResult.error) throw new AiLockedError('This AI feature is not available right now.');
+  // 2. Two-tier gate (invisible to visitors): the free tier runs on the
+  //    founder's own free-tier keys with no budget accounting; the reserve is
+  //    the measured-cost/budget system. A reserve-tier unit must pass the
+  //    existing activation assert; a free-tier unit needs no spike.
+  steps.push('tier-check');
+  const tierFlags = deps.tierFlags ?? await getAiTierFlags();
+  let tier = decideAiTier(tierFlags, input.unit);
+  if (tier === 'reserve') {
+    const assertResult = await db.rpc('assert_provider_unit_active', { p_unit: input.unit });
+    if (assertResult.error) throw new AiLockedError('This AI feature is not available right now.');
+  } else if (tier === 'none') {
+    throw new AiLockedError('This AI feature is not available right now.');
+  }
 
   // 3. Rolling-hour per-user rate limit.
   steps.push('rate-limit');
@@ -142,27 +154,41 @@ export async function runAiGeneration(downloadId: string, input: AiGenerationInp
     return { text: cachedResult.data, provider: 'cache', cached: true, steps };
   }
 
-  // 5. Claim budget atomically (global cap first, then the per-unit claim).
-  steps.push('claim');
-  const claim = await db.rpc<string>('claim_ai_generation', {
-    p_user_id: deps.userId,
-    p_download_id: downloadId,
-    p_unit: input.unit,
-    p_idempotency_key: downloadId,
-    p_input_count: words,
-  });
-  if (claim.error) {
-    if (/monthly AI budget reached/i.test(claim.error.message)) {
-      steps.push('budget-fallback');
-      throw new AiBudgetError(claim.error.message);
+  // 5. Reservation. Both tiers claim the per-unit usage (idempotency,
+  //    reservation, and pass caps always apply — the visitor pays credits
+  //    either way). Only the reserve tier adds budget accounting.
+  let claimed = false;
+  async function claimUsage() {
+    const claim = tier === 'reserve'
+      ? await db.rpc<string>('claim_ai_generation', {
+        p_user_id: deps.userId,
+        p_download_id: downloadId,
+        p_unit: input.unit,
+        p_idempotency_key: downloadId,
+        p_input_count: words,
+      })
+      : await db.rpc<string>('claim_provider_unit_usage', {
+        p_user_id: deps.userId,
+        p_download_id: downloadId,
+        p_unit: input.unit,
+        p_idempotency_key: downloadId,
+        p_input_count: words,
+      });
+    if (claim.error) {
+      if (/monthly AI budget reached/i.test(claim.error.message)) {
+        steps.push('budget-fallback');
+        throw new AiBudgetError(claim.error.message);
+      }
+      throw new Error(claim.error.message);
     }
-    throw new Error(claim.error.message);
+    claimed = true;
   }
 
   // 6. Provider call. Any failure releases the usage claim (reverse-on-failure)
-  //    so the reserved budget estimate is not stranded.
+  //    so the reserved budget estimate is not stranded. A free-tier provider
+  //    failure (quota exhausted or outage) escalates to the reserve tier when
+  //    it is active, instead of failing the tool.
   try {
-    steps.push('provider-call');
     const generate = deps.generate ?? generateAiText;
     // Founder-set per-unit prompt guidance (site_settings key
     // ai_prompt_overrides) is appended after the built-in anti-fabrication
@@ -170,7 +196,25 @@ export async function runAiGeneration(downloadId: string, input: AiGenerationInp
     // weaken the honesty rules.
     const guidance = await getAiPromptOverride(input.unit);
     const prompt = guidance ? `${spec.buildPrompt(input)}\nFOUNDER GUIDANCE (tone and formatting only; all rules above still apply):\n${guidance}` : spec.buildPrompt(input);
-    const result = await generate(prompt, { maxTokens: spec.maxTokens, temperature: spec.temperature });
+    let result;
+    if (tier === 'free') {
+      steps.push('provider-call-free');
+      try {
+        result = await generate(prompt, { maxTokens: spec.maxTokens, temperature: spec.temperature });
+      } catch (freeError) {
+        const quotaLike = freeError instanceof Error && freeError.name === 'AiUnavailableError';
+        if (!quotaLike || !(tierFlags.reserveEnabled && tierFlags.reserveUnits[input.unit])) throw freeError;
+        steps.push('escalate-reserve');
+        tier = 'reserve';
+        await claimUsage();
+        result = await generate(prompt, { maxTokens: spec.maxTokens, temperature: spec.temperature });
+      }
+    } else {
+      steps.push('claim');
+      await claimUsage();
+      steps.push('provider-call');
+      result = await generate(prompt, { maxTokens: spec.maxTokens, temperature: spec.temperature });
+    }
     steps.push('cache-store');
     await db.rpc('put_ai_generation_cache', {
       p_unit: input.unit,
@@ -182,8 +226,10 @@ export async function runAiGeneration(downloadId: string, input: AiGenerationInp
     steps.push('complete');
     return { text: result.text, provider: result.provider, cached: false, steps };
   } catch (caught) {
-    steps.push('release');
-    await db.rpc('release_provider_unit_usage', { p_download_id: downloadId, p_user_id: deps.userId }).catch(() => undefined);
+    if (claimed) {
+      steps.push('release');
+      await db.rpc('release_provider_unit_usage', { p_download_id: downloadId, p_user_id: deps.userId }).catch(() => undefined);
+    }
     throw caught;
   }
 }

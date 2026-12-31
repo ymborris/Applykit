@@ -18,7 +18,6 @@ const GROUP_HUBS: Record<string, { href: string; label: string }> = {
 export function parentHubForPath(pathname: string): { href: string; label: string } | null {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
   if (path === '/' || path === '/tools') return null;
-  if (path === '/admin/hosting') return { href: '/admin', label: 'Admin' };
   if (path === '/admin') return null;
   if (path === '/billing' || path === '/dashboard') return { href: '/account', label: 'Account' };
   if (path === '/account') return null;

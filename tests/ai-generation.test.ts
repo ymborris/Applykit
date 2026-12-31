@@ -63,6 +63,7 @@ const sourceText = Array.from({ length: 42 }, (_, index) => `word${index}`).join
 const baseDeps = (db: AiDatabase, overrides: Record<string, unknown> = {}) => ({
   db,
   userId,
+  tierFlags: { freeEnabled: false, reserveEnabled: true, freeUnits: {}, reserveUnits: { 'ai-summary': true } },
   generate: async () => ({ text: 'AI SUMMARY — generated from your text\n\nSummary body.', provider: 'openai' as const, fallback: false, usage: { totalTokens: 100, costUsd: null } }),
   ...overrides,
 });

@@ -24,11 +24,9 @@ type SettingsState = {
   custom_css: string;
   logo_url: string;
   favicon_url: string;
-  promo_text: string;
-  discount_percent: string;
 };
 
-const EMPTY: SettingsState = { theme_color: '', font_family: 'default', custom_css: '', logo_url: '', favicon_url: '', promo_text: '', discount_percent: '0' };
+const EMPTY: SettingsState = { theme_color: '', font_family: 'default', custom_css: '', logo_url: '', favicon_url: '' };
 
 /**
  * Founder-facing site editor (inspired by the MarketLift admin panel): theme
@@ -155,16 +153,7 @@ export function AdminSiteSettings({ client, onChanged }: Props) {
       </div>
     </div>
 
-    <h3>Promotion &amp; discounts</h3>
-    <div className="form-row">
-      <div className="field"><label htmlFor="site-promo-text">Promo banner text (pricing page)</label>
-        <div className="form-actions"><input id="site-promo-text" {...field('promo_text')} maxLength={300} placeholder="New Year sale — everything 20% off!" /><button className="button button-secondary" type="button" disabled={busy} onClick={() => save('promo_text', settings.promo_text, 'Promo banner')}>Save banner</button></div>
-      </div>
-      <div className="field"><label htmlFor="site-discount">Checkout discount % (0–50, applied automatically)</label>
-        <div className="form-actions"><input id="site-discount" type="number" min="0" max="50" {...field('discount_percent')} /><button className="button button-secondary" type="button" disabled={busy} onClick={() => save('discount_percent', String(Math.max(0, Math.min(50, Math.floor(Number(settings.discount_percent) || 0)))), 'Checkout discount')}>Save discount</button></div>
-        <small>Applies to real checkout amounts server-side; PayPal orders always match the discounted purchase row.</small>
-      </div>
-    </div>
+    <p className="small muted">Discount codes and promo banners live in the <strong>Promotions</strong> section above, where each one gets a day window or runs infinitely, and can be edited or deleted.</p>
 
     <h3>AI prompt guidance (per feature)</h3>
     <p className="small">Optional extra instructions appended to a feature's prompt (tone, formatting, audience). Leave empty to clear a unit's guidance.</p>
