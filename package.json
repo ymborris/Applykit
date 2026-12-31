@@ -5,8 +5,8 @@
   "scripts": {
     "build": "next build",
     "cf:build": "opennextjs-cloudflare build",
-    "cf:deploy": "opennextjs-cloudflare deploy",
-    "cf:deploy:production": "opennextjs-cloudflare deploy -- --env production",
+    "cf:deploy": "npm run cf:build && npx wrangler deploy --keep-vars",
+    "cf:deploy:production": "npm run cf:build && npx wrangler deploy --keep-vars --env production",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:typecheck": "wrangler deploy --dry-run --outdir /tmp/cf-dryrun",
     "dev": "next dev --hostname 0.0.0.0",

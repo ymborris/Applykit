@@ -52,8 +52,10 @@ manual production deploy only (53 team credits left, reserved).**
    `arena/cb5f7dbd-applykit` branch (after merge: `main`).
 3. Build settings (Workers Builds → Settings → Builds & deployments):
    - **Build command:** `npm run cf:build`
-   - **Deploy command:** `npx wrangler deploy`
-   Both fields are dashboard settings and cannot be set from the repository.
+   - **Deploy command:** `npx wrangler deploy --keep-vars`
+   Both fields are dashboard settings and cannot be set from the repository;
+   the `--keep-vars` flag on the deploy command is required so dashboard-set
+   variables are preserved on every deploy.
    The first deploy failed with "Could not find compiled Open Next config"
    because only the deploy command was configured — OpenNext never builds on
    deploy, so the build command is mandatory. A warning about multiple
@@ -122,6 +124,27 @@ mode" notices.
 
 Founder rule (2026-12-31): **never delete or edit a founder-set
 configuration, and never infer values — the founder owns every variable.**
+
+## About the "update your Wrangler configuration to keep deployments in sync" notification
+
+This banner is produced by Cloudflare **Workers Builds** whenever the worker's
+dashboard settings were changed after the last deploy — it is Cloudflare
+comparing the dashboard against the last-deployed `wrangler.jsonc`, not an
+error. In this repository's setup it is **informational only**:
+
+- `wrangler.jsonc` has no `vars` block and sets `keep_vars: true` (and the
+  deploy command uses `--keep-vars`), so **no deploy can delete or overwrite
+  any dashboard-set variable**, text or secret.
+- After a dashboard edit, the banner disappears again with the next deploy.
+- **Do not click the banner's sync button** — it would write dashboard values
+  into `wrangler.jsonc`, reintroducing config-managed vars (which is what
+  previously deleted founder-set vars). If it is ever clicked by accident,
+  the `vars` block it adds must be removed again in the repo.
+
+If the banner itself must never appear again, the alternative is to disconnect
+Workers Builds and deploy from **GitHub Actions** (`npx wrangler deploy
+--keep-vars` with an API token created by the founder) — push-to-deploy keeps
+working, and Cloudflare's drift banner does not exist outside Workers Builds.
 
 ## Free-plan limits — verified numbers
 
