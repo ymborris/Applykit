@@ -52,8 +52,9 @@ manual production deploy only (53 team credits left, reserved).**
    `arena/cb5f7dbd-applykit` branch (after merge: `main`).
 3. Build settings (Workers Builds → Settings → Builds & deployments):
    - **Build command:** `npm run cf:build`
-   - **Deploy command:** `npx wrangler deploy` (works as-is; `--keep-vars` is
-     optional because `keep_vars: true` is set in `wrangler.jsonc`)
+   - **Deploy command:** `npx wrangler deploy --keep-vars` (set by the founder
+     in the dashboard; belt-and-braces on top of `keep_vars: true` in
+     `wrangler.jsonc`, which alone is sufficient)
    Both fields are dashboard settings and cannot be set from the repository.
    The first deploy failed with "Could not find compiled Open Next config"
    because only the deploy command was configured — OpenNext never builds on
