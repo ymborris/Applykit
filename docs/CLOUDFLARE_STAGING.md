@@ -1,7 +1,10 @@
 # Cloudflare staging (OpenNext) — unlimited free iteration
 
-Status: configured and verified locally. **Pushes are NOT enabled for
-Cloudflare until the founder connects the repo in the Cloudflare dashboard.**
+Status: **connected and live** — the founder connected the repository in the
+Cloudflare dashboard (2026-12-30), so every push to the connected branch now
+triggers a free staging deploy to the `applykit-staging` worker. Set the
+environment variable names from the list below in the Cloudflare UI to enable
+accounts and paid flows on staging.
 Netlify remains the production-only target: **Netlify automatic deploys and
 deploy previews are disabled; every Netlify deploy burns team credits, so
 Netlify deploys are manual production actions only.**
