@@ -85,13 +85,20 @@ Synced text var names (values live in `wrangler.jsonc`):
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key — public by design)
 - `NEXT_PUBLIC_SITE_URL`
-- `PAYMENT_PROVIDER` (staging: `sandbox`; production env: `paypal`),
-  `PAYPAL_MODE` (staging: `sandbox`; production env: `live`),
-  `PAYPAL_TRANSPORT` (`rest`), `ALLOW_LIVE_PAYMENTS` (staging: `false`;
-  production env: `true`) — staging stays deliberately on the safe sandbox
-  posture until the founder migrates to Cloudflare fully
-- `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK`
+- `PAYMENT_PROVIDER` (`paypal` — PayPal REST provider in both), `PAYPAL_MODE`
+  (staging: `sandbox`; production env: `live`), `PAYPAL_TRANSPORT` (`rest`),
+  `ALLOW_LIVE_PAYMENTS` (staging: `false`; production env: `true`) — staging
+  runs the real PayPal provider against sandbox endpoints until the founder
+  migrates to Cloudflare fully
+- `AI_PROVIDER`, `AI_PROVIDER_ORDER` (founder order: `grok,gemini,openai`),
+  `AI_AUTO_FALLBACK`
+- `EMAIL_PROVIDER` (`resend`), `ALLOW_EMAIL_SEND` (`true`),
+  `EMAIL_FROM` (`support@ymlux.shop`)
 - `MICROSOFT_TRANSLATE_REGION` (omitted — not set)
+
+Founder rule (2026-12-31): **never delete or edit a founder-set configuration.
+Values are synced only from what the founder states — never inferred — and the
+founder confirms the complete var list before each deploy.**
 
 **Secret-type variables stay dashboard-only forever** (Workers → applykit →
 Settings → Variables and Secrets → type "Secret"). Secrets survive every
@@ -106,6 +113,7 @@ deploy. Required secret names:
 - `GOOGLE_TRANSLATE_API_KEY` or `MICROSOFT_TRANSLATE_API_KEY`,
   `MICROSOFT_TRANSLATE_REGION`
 - `SERPER_API_KEY`
+- `RESEND_API_KEY` (transactional email sending)
 - `PAYMENT_WEBHOOK_SECRET` (only needed if the generic sandbox HMAC webhook is
   ever used again)
 

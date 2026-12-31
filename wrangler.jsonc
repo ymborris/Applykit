@@ -15,12 +15,14 @@
   // the Cloudflare dashboard and survive every deploy untouched. To change a
   // text var, edit this file and push.
   //
-  // Staging PayPal posture (founder-set dashboard values, 2026-12-31):
-  // PAYMENT_PROVIDER=sandbox (mock provider) and PAYPAL_MODE=sandbox with
-  // ALLOW_LIVE_PAYMENTS=false — deliberately safe while staging is public;
-  // the founder will flip staging to live only when Cloudflare becomes the
-  // full production host. PAYPAL_SANDBOX_WEBHOOK_ID and PAYPAL_LIVE_WEBHOOK_ID
-  // are SECRET-type dashboard variables and survive every deploy. Values of
+  // Staging posture below mirrors the founder-set dashboard values verbatim
+  // (corrections 2026-12-31, founder instruction: never delete or edit a
+  // founder-set configuration — sync only what the founder states):
+  // PAYMENT_PROVIDER=paypal (PayPal REST provider) with PAYPAL_MODE=sandbox
+  // (sandbox endpoints/credentials) and ALLOW_LIVE_PAYMENTS=false — safe on a
+  // public URL; flips to live only when the founder migrates fully.
+  // PAYPAL_SANDBOX_WEBHOOK_ID, PAYPAL_LIVE_WEBHOOK_ID and RESEND_API_KEY are
+  // SECRET-type dashboard variables and survive every deploy. Values of
   // secrets are never stored in this repository.
   "$schema": "node_modules/wrangler/config-schema.json",
   // The default environment must match the worker connected to this repository
@@ -40,13 +42,16 @@
     "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
     "NEXT_PUBLIC_SITE_URL": "https://applykit.btaleteh.workers.dev",
-    "PAYMENT_PROVIDER": "sandbox",
+    "PAYMENT_PROVIDER": "paypal",
     "PAYPAL_MODE": "sandbox",
     "PAYPAL_TRANSPORT": "rest",
     "ALLOW_LIVE_PAYMENTS": "false",
     "AI_PROVIDER": "auto",
-    "AI_PROVIDER_ORDER": "openai,gemini,grok",
-    "AI_AUTO_FALLBACK": "true"
+    "AI_PROVIDER_ORDER": "grok,gemini,openai",
+    "AI_AUTO_FALLBACK": "true",
+    "EMAIL_PROVIDER": "resend",
+    "ALLOW_EMAIL_SEND": "true",
+    "EMAIL_FROM": "support@ymlux.shop"
   },
   "env": {
     "production": {
@@ -76,8 +81,11 @@
         "PAYPAL_TRANSPORT": "rest",
         "ALLOW_LIVE_PAYMENTS": "true",
         "AI_PROVIDER": "auto",
-        "AI_PROVIDER_ORDER": "openai,gemini,grok",
-        "AI_AUTO_FALLBACK": "true"
+        "AI_PROVIDER_ORDER": "grok,gemini,openai",
+        "AI_AUTO_FALLBACK": "true",
+        "EMAIL_PROVIDER": "resend",
+        "ALLOW_EMAIL_SEND": "true",
+        "EMAIL_FROM": "support@ymlux.shop"
       }
     }
   }
