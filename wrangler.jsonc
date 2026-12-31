@@ -6,10 +6,19 @@
   // after merge. Cloudflare Workers Builds must be configured with:
   //   Build command:  npm run cf:build
   //   Deploy command: npx wrangler deploy
-  // (The deploy command alone fails with "Could not find compiled Open Next
-  // config" because OpenNext does not build on deploy.) Secrets and vars are
-  // set per environment in the Cloudflare dashboard — names documented in
-  // docs/CLOUDFLARE_STAGING.md; values are never stored in this repository.
+  //
+  // TEXT VARS vs SECRETS: the non-secret `vars` below are synced from the
+  // founder-approved dashboard values (2026-12-31) and are the source of
+  // truth for TEXT variables — every deploy replaces the worker's dashboard
+  // text vars with this list. Never add a secret value here; SECRET-type
+  // variables (API keys, service-role keys, PayPal credentials) live only in
+  // the Cloudflare dashboard and survive every deploy untouched. To change a
+  // text var, edit this file and push.
+  //
+  // Staging intentionally has NO PayPal credentials and NO
+  // ALLOW_LIVE_PAYMENTS: checkout fails closed ("not configured") on the
+  // public staging URL even though the provider coordinates below match
+  // production. Values of secrets are never stored in this repository.
   "$schema": "node_modules/wrangler/config-schema.json",
   // The default environment must match the worker connected to this repository
   // in the Cloudflare dashboard (founder connected "applykit").
@@ -24,17 +33,41 @@
   "observability": {
     "enabled": true
   },
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
+    "NEXT_PUBLIC_SITE_URL": "https://applykit.btaleteh.workers.dev",
+    "PAYMENT_PROVIDER": "paypal",
+    "PAYPAL_MODE": "live",
+    "PAYPAL_TRANSPORT": "rest",
+    "AI_PROVIDER": "auto",
+    "AI_PROVIDER_ORDER": "openai,gemini,grok",
+    "AI_AUTO_FALLBACK": "true"
+  },
   "env": {
     "production": {
       "name": "applykit-production",
-      // Same build output, same runtime flags. Vars/secrets for production are
-      // managed under this environment in the Cloudflare dashboard.
+      // Same build output, same runtime flags. Text vars below mirror staging
+      // except NEXT_PUBLIC_SITE_URL (the canonical production origin), so
+      // promoting this environment later is flip-only. Secrets for production
+      // are entered once in the Cloudflare dashboard under this environment.
       "assets": {
         "binding": "ASSETS",
         "directory": ".open-next/assets"
       },
       "observability": {
         "enabled": true
+      },
+      "vars": {
+        "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
+        "NEXT_PUBLIC_SITE_URL": "https://applykit.ymlux.shop",
+        "PAYMENT_PROVIDER": "paypal",
+        "PAYPAL_MODE": "live",
+        "PAYPAL_TRANSPORT": "rest",
+        "AI_PROVIDER": "auto",
+        "AI_PROVIDER_ORDER": "openai,gemini,grok",
+        "AI_AUTO_FALLBACK": "true"
       }
     }
   }

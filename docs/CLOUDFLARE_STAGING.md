@@ -67,20 +67,31 @@ manual production deploy only (53 team credits left, reserved).**
 5. Save. Every pushed commit to the connected branch now deploys to free
    staging automatically — unlimited iteration, zero team credits burned.
 
-## Environment variables — NAMES ONLY (set values in the Cloudflare UI)
+## Environment variables — text vars synced in `wrangler.jsonc`, secrets dashboard-only
 
-Set these per environment (staging worker / production env) in
-**Workers → applykit-staging → Settings → Variables and Secrets**. Values are
-never stored in this repository.
+**Text (non-secret) variables are now maintained in `wrangler.jsonc`** (staging:
+top-level `vars`; production: `env.production.vars`). They were synced from the
+founder-approved dashboard values on 2026-12-31. Every deploy replaces the
+worker's dashboard TEXT variables with that list — so **edit text vars in
+`wrangler.jsonc` and push; do not edit them in the dashboard** (a dashboard
+text var that is not in the synced list is deleted by the next deploy).
 
-Public (type: text, both environments):
+- Staging worker: `applykit` at https://applykit.btaleteh.workers.dev
+- Production env: `applykit-production`, `NEXT_PUBLIC_SITE_URL` =
+  `https://applykit.ymlux.shop`
+
+Synced text var names (values live in `wrangler.jsonc`):
 
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `NEXT_PUBLIC_SITE_URL` (staging: the workers.dev URL; production: the
-  canonical site origin — required for PayPal return/cancel URLs)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key — public by design)
+- `NEXT_PUBLIC_SITE_URL`
+- `PAYMENT_PROVIDER`, `PAYPAL_MODE`, `PAYPAL_TRANSPORT`
+- `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK`
+- `MICROSOFT_TRANSLATE_REGION` (omitted — not set)
 
-Server secrets (type: Secret):
+**Secret-type variables stay dashboard-only forever** (Workers → applykit →
+Settings → Variables and Secrets → type "Secret"). Secrets survive every
+deploy. Required secret names:
 
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `PAYMENT_PROVIDER` (= `paypal`), `PAYPAL_MODE`, `PAYPAL_TRANSPORT` (= `rest`)
