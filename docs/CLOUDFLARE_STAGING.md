@@ -85,7 +85,11 @@ Synced text var names (values live in `wrangler.jsonc`):
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publishable key — public by design)
 - `NEXT_PUBLIC_SITE_URL`
-- `PAYMENT_PROVIDER`, `PAYPAL_MODE`, `PAYPAL_TRANSPORT`
+- `PAYMENT_PROVIDER` (staging: `sandbox`; production env: `paypal`),
+  `PAYPAL_MODE` (staging: `sandbox`; production env: `live`),
+  `PAYPAL_TRANSPORT` (`rest`), `ALLOW_LIVE_PAYMENTS` (staging: `false`;
+  production env: `true`) — staging stays deliberately on the safe sandbox
+  posture until the founder migrates to Cloudflare fully
 - `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK`
 - `MICROSOFT_TRANSLATE_REGION` (omitted — not set)
 

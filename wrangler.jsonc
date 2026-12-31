@@ -15,10 +15,13 @@
   // the Cloudflare dashboard and survive every deploy untouched. To change a
   // text var, edit this file and push.
   //
-  // Staging intentionally has NO PayPal credentials and NO
-  // ALLOW_LIVE_PAYMENTS: checkout fails closed ("not configured") on the
-  // public staging URL even though the provider coordinates below match
-  // production. Values of secrets are never stored in this repository.
+  // Staging PayPal posture (founder-set dashboard values, 2026-12-31):
+  // PAYMENT_PROVIDER=sandbox (mock provider) and PAYPAL_MODE=sandbox with
+  // ALLOW_LIVE_PAYMENTS=false — deliberately safe while staging is public;
+  // the founder will flip staging to live only when Cloudflare becomes the
+  // full production host. PAYPAL_SANDBOX_WEBHOOK_ID and PAYPAL_LIVE_WEBHOOK_ID
+  // are SECRET-type dashboard variables and survive every deploy. Values of
+  // secrets are never stored in this repository.
   "$schema": "node_modules/wrangler/config-schema.json",
   // The default environment must match the worker connected to this repository
   // in the Cloudflare dashboard (founder connected "applykit").
@@ -37,9 +40,10 @@
     "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
     "NEXT_PUBLIC_SITE_URL": "https://applykit.btaleteh.workers.dev",
-    "PAYMENT_PROVIDER": "paypal",
-    "PAYPAL_MODE": "live",
+    "PAYMENT_PROVIDER": "sandbox",
+    "PAYPAL_MODE": "sandbox",
     "PAYPAL_TRANSPORT": "rest",
+    "ALLOW_LIVE_PAYMENTS": "false",
     "AI_PROVIDER": "auto",
     "AI_PROVIDER_ORDER": "openai,gemini,grok",
     "AI_AUTO_FALLBACK": "true"
@@ -62,9 +66,15 @@
         "NEXT_PUBLIC_SUPABASE_URL": "https://gfvehtbijnxaosbyplqr.supabase.co",
         "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_bMXH0B2BbbHDBXdX_qIcNQ_yeqohP58",
         "NEXT_PUBLIC_SITE_URL": "https://applykit.ymlux.shop",
+        // Production-on-Cloudflare mirrors the current Netlify production
+        // truth (PayPal live REST + ALLOW_LIVE_PAYMENTS=true); this env only
+        // deploys via the manual approved command. The NODE_ENV=production
+        // gate and the live credential secrets must also be present for live
+        // checkout to activate.
         "PAYMENT_PROVIDER": "paypal",
         "PAYPAL_MODE": "live",
         "PAYPAL_TRANSPORT": "rest",
+        "ALLOW_LIVE_PAYMENTS": "true",
         "AI_PROVIDER": "auto",
         "AI_PROVIDER_ORDER": "openai,gemini,grok",
         "AI_AUTO_FALLBACK": "true"
