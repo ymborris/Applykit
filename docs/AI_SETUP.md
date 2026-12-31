@@ -42,8 +42,8 @@ After changing environment variables, use Netlify's normal redeploy process when
 AI requests also require the existing ApplyKit Supabase server configuration and a signed-in user:
 
 ```dotenv
-APPLYKIT_SUPABASE_URL=
-APPLYKIT_SERVICE_ROLE_KEY=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```

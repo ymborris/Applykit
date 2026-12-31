@@ -46,7 +46,14 @@ export default async function PricingPage() {
     sandboxRows = sandboxResult;
     controls = controlResult.error ? null : controlResult.data;
   } catch (caught) {
-    loadError = caught instanceof Error ? caught.message : 'The product catalog is unavailable.';
+    // Supabase/PostgREST errors are plain objects, not Error instances; surface
+    // their (value-free) message so config/auth failures are diagnosable
+    // instead of looking identical to missing catalog rows.
+    const objectMessage = caught && typeof caught === 'object' && 'message' in caught
+      && typeof (caught as { message: unknown }).message === 'string'
+      ? (caught as { message: string }).message
+      : '';
+    loadError = caught instanceof Error ? caught.message : objectMessage || 'The product catalog is unavailable.';
   }
   try { runtime = getPaymentRuntime(); } catch { runtime = null; }
 

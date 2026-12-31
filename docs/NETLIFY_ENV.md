@@ -11,11 +11,12 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 # Alternative legacy browser key; use instead of PUBLISHABLE_KEY if needed:
 # NEXT_PUBLIC_SUPABASE_ANON_KEY=
 
-# ApplyKit Supabase — server-only values for API routes and RPCs
-APPLYKIT_SUPABASE_URL=
-APPLYKIT_SERVICE_ROLE_KEY=
-# Alternative server-only key name; use one service-role variable:
-# SUPABASE_SERVICE_ROLE_KEY=
+# ApplyKit Supabase — server-only values for API routes and RPCs (canonical)
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+# Legacy aliases still accepted for existing deployments (prefer canonical):
+# APPLYKIT_SUPABASE_URL=
+# APPLYKIT_SERVICE_ROLE_KEY=
 
 # Optional server-side AI suggestions (see docs/AI_SETUP.md)
 AI_PROVIDER=auto
@@ -67,9 +68,9 @@ EMAIL_FROM=
 | `NEXT_PUBLIC_SUPABASE_URL` | Always for account/billing | ApplyKit project URL; browser-safe. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Always for account/billing | Publishable key only. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional alternative | Legacy browser key; use instead of the publishable key if that is what the project provides. |
-| `APPLYKIT_SUPABASE_URL` | Required for server API routes unless the browser URL fallback is used | Use the same ApplyKit project URL. |
-| `APPLYKIT_SERVICE_ROLE_KEY` | Required for server API routes | Server-only secret; never use a `NEXT_PUBLIC_*` name. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Optional alternative | Alternative server-only key name; use one service-role variable. |
+| `SUPABASE_URL` | Required for server API routes unless a legacy alias is used | Canonical server URL; same ApplyKit project URL as `NEXT_PUBLIC_SUPABASE_URL`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for server API routes | Canonical server-only secret; never use a `NEXT_PUBLIC_*` name, and never substitute the anon/publishable key. |
+| `APPLYKIT_SUPABASE_URL` / `APPLYKIT_SERVICE_ROLE_KEY` | Legacy aliases | Still accepted so existing deployments keep working; prefer the canonical names above for new setups. |
 | `AI_PROVIDER`, `AI_PROVIDER_ORDER`, `AI_AUTO_FALLBACK` | Optional AI configuration | `auto` tries configured providers in order; fallback defaults to true. See `docs/AI_SETUP.md`. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY` | Optional, server only | Add only the providers you want to use. ApplyKit discovers an available model from each provider; never use a `NEXT_PUBLIC_*` name. |
 | `NEXT_PUBLIC_SITE_URL` | Optional for local mock; recommended/required for reliable production PayPal redirects | Canonical HTTPS origin, not a path. |

@@ -83,8 +83,12 @@ entered in the dashboard; never stored in this repository):
 
 Text/runtime (Settings → Variables and Secrets), as founder-configured:
 
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `NEXT_PUBLIC_SITE_URL`
+- `SUPABASE_URL` — **canonical server URL** (same value as
+  `NEXT_PUBLIC_SUPABASE_URL`). The server reads this at runtime; it is not
+  build-time inlined. See "Server Supabase names" below.
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — browser key only; the server never
+  uses the anon/publishable key), `NEXT_PUBLIC_SITE_URL`
 - `PAYMENT_PROVIDER` (`paypal`), `PAYPAL_MODE` (staging: `sandbox`),
   `PAYPAL_TRANSPORT` (`rest`), `ALLOW_LIVE_PAYMENTS` (staging: `false`)
 - `AI_PROVIDER`, `AI_PROVIDER_ORDER` (`grok,gemini,openai`), `AI_AUTO_FALLBACK`
@@ -95,7 +99,7 @@ Text/runtime (Settings → Variables and Secrets), as founder-configured:
 Secrets (Settings → Variables and Secrets → type "Secret" — secrets survive
 every deploy and were never affected by the earlier sync):
 
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` — **canonical server secret** (see below)
 - `PAYPAL_SANDBOX_WEBHOOK_ID`, `PAYPAL_LIVE_WEBHOOK_ID` — re-add these two
   under these exact names if they were lost (see note below)
 - `PAYPAL_SANDBOX_CLIENT_ID`, `PAYPAL_SANDBOX_CLIENT_SECRET` (needed for
@@ -115,12 +119,42 @@ removed). Re-add them once as **Secret**-type; after re-adding, no deploy can
 ever touch them because the config has no `vars` block.
 
 Build-time note: `NEXT_PUBLIC_*` values are inlined into client bundles at
-BUILD time. The dashboard runtime variables above cover server code; to have
-the values available during `npm run cf:build` as well, set the same
+BUILD time. The dashboard runtime variables above cover server code (the
+canonical server names below are plain runtime variables, never inlined);
+to have the values available during `npm run cf:build` as well, set the same
 `NEXT_PUBLIC_*` names under **Workers → applykit → Settings → Builds → Build
 variables** (founder-managed, same values). Without them, server rendering
 still works but the browser-side Supabase client renders the honest "Local
 mode" notices.
+
+### Server Supabase names (canonical — one scheme everywhere)
+
+The server catalog (`/pricing` → `lib/server/product-catalog.ts` via
+`lib/server-supabase.ts`) requires exactly two things at runtime:
+
+| Purpose | Canonical name (set this) | Legacy aliases still accepted |
+| --- | --- | --- |
+| Project URL | `SUPABASE_URL` (text/runtime) | `APPLYKIT_SUPABASE_URL`, then `NEXT_PUBLIC_SUPABASE_URL` |
+| Service-role key | `SUPABASE_SERVICE_ROLE_KEY` (Secret) | `APPLYKIT_SERVICE_ROLE_KEY` |
+
+- The **service-role key is required**: it bypasses RLS so draft/inactive
+  catalog rows are readable server-side. The server client **never** falls
+  back to `NEXT_PUBLIC_SUPABASE_ANON_KEY` / publishable keys — with only an
+  anon key set, the server fails closed ("not configured") and `/pricing`
+  shows every product as "Database catalog row missing".
+- A plain `SUPABASE_URL` runtime variable alone does nothing unless the
+  service-role secret above is also present (both are required), and the
+  URL under any *other* name (e.g. only `NEXT_PUBLIC_SUPABASE_URL` set as a
+  runtime var while the build used a different value) may not resolve —
+  set the canonical two names and `/pricing` reads the catalog directly.
+- Founder-set variables already in the dashboard under the legacy alias
+  names keep working unchanged — **add** the canonical names, do not delete
+  or rename existing ones (founder rule below).
+- Sanitized startup log: the worker logs one line per isolate,
+  `[applykit:config] server Supabase env: SUPABASE_URL=yes/no ...`,
+  reporting presence per NAME only — never values. Check Workers →
+  applykit → Logs after a deploy to confirm which names resolved. The
+  `/pricing` banner likewise names the missing variables (names only).
 
 Founder rule (2026-12-31): **never delete or edit a founder-set
 configuration, and never infer values — the founder owns every variable.**
