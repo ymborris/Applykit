@@ -52,10 +52,9 @@ manual production deploy only (53 team credits left, reserved).**
    `arena/cb5f7dbd-applykit` branch (after merge: `main`).
 3. Build settings (Workers Builds → Settings → Builds & deployments):
    - **Build command:** `npm run cf:build`
-   - **Deploy command:** `npx wrangler deploy --keep-vars`
-   Both fields are dashboard settings and cannot be set from the repository;
-   the `--keep-vars` flag on the deploy command is required so dashboard-set
-   variables are preserved on every deploy.
+   - **Deploy command:** `npx wrangler deploy` (works as-is; `--keep-vars` is
+     optional because `keep_vars: true` is set in `wrangler.jsonc`)
+   Both fields are dashboard settings and cannot be set from the repository.
    The first deploy failed with "Could not find compiled Open Next config"
    because only the deploy command was configured — OpenNext never builds on
    deploy, so the build command is mandatory. A warning about multiple
@@ -132,9 +131,15 @@ dashboard settings were changed after the last deploy — it is Cloudflare
 comparing the dashboard against the last-deployed `wrangler.jsonc`, not an
 error. In this repository's setup it is **informational only**:
 
-- `wrangler.jsonc` has no `vars` block and sets `keep_vars: true` (and the
-  deploy command uses `--keep-vars`), so **no deploy can delete or overwrite
-  any dashboard-set variable**, text or secret.
+- `wrangler.jsonc` has no `vars` block and sets `keep_vars: true` at the top
+  level. VERIFIED against wrangler 4.177's shipped source: deploys resolve
+  `keepVars = Boolean(args.keepVars || config.keep_vars)`, so the config flag
+  applies even without the CLI flag; with it, the upload metadata carries
+  `keep_bindings: ["plain_text","json"]`, which instructs the Cloudflare API
+  to PRESERVE every dashboard-set text variable on every deploy. Secrets are
+  always preserved on upload. Result: **no deploy — Workers Builds, cf:deploy,
+  or cf:deploy:production — can delete or overwrite any dashboard-set
+  variable**, text or secret, in either environment.
 - After a dashboard edit, the banner disappears again with the next deploy.
 - **Do not click the banner's sync button** — it would write dashboard values
   into `wrangler.jsonc`, reintroducing config-managed vars (which is what
@@ -144,6 +149,11 @@ error. In this repository's setup it is **informational only**:
 DECIDED (founder, 2026-12-31): keep Workers Builds and treat the banner as
 informational noise — it clears with the next deploy after any dashboard edit.
 (GitHub Actions deploys remain the documented fallback if this ever changes.)
+
+Founder directive (2026-12-31): variables are added ONCE in the dashboard and
+stay. The `keep_vars: true` guarantee above is what makes that true — verified
+at source level, not assumed. `keep_vars` is a top-level-only field (invalid
+inside `env.*`; validated clean for both environments).
 
 ## Free-plan limits — verified numbers
 

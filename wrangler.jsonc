@@ -36,7 +36,6 @@
   "env": {
     "production": {
       "name": "applykit-production",
-      "keep_vars": true,
       // Same build output, same runtime flags. Variables for production are
       // managed in the Cloudflare dashboard under this environment.
       "assets": {
