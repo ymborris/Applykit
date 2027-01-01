@@ -280,7 +280,10 @@ export class PayPalRestProvider implements PaymentProvider {
 
     const response = await this.request('/v2/checkout/orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'PayPal-Request-Id': idempotencyKey },
+      // representation=full asks PayPal to echo the created order including
+      // its purchase_units; some live accounts answer minimally regardless,
+      // which the GET-based fallback below handles authoritatively.
+      headers: { 'Content-Type': 'application/json', 'Prefer': 'representation=full', 'PayPal-Request-Id': idempotencyKey },
       body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{
@@ -295,12 +298,28 @@ export class PayPalRestProvider implements PaymentProvider {
         },
       }),
     });
-    const data = await this.readJson(response, 'PayPal returned an invalid order.');
+    let data = await this.readJson(response, 'PayPal returned an invalid order.');
     const orderId = stringField(data, 'id');
     if (!orderId) throw new ApiError('PayPal returned an invalid order.', 502);
-    const units = Array.isArray(data.purchase_units)
+    let units = Array.isArray(data.purchase_units)
       ? data.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
       : [];
+    if (units.length === 0) {
+      // Some live accounts return a minimal create representation
+      // (id, status, links — no purchase_units echo). Verification is done
+      // against the AUTHORITATIVE server-side order read instead of the
+      // create echo, so the money checks stay strict.
+      const fetched = await this.request(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
+      const full = await this.readJson(fetched, 'PayPal returned an invalid order.');
+      units = Array.isArray(full.purchase_units)
+        ? full.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
+        : [];
+      if (units.length > 0) {
+        const createLinks = Array.isArray(data.links) ? (data.links as unknown[]) : [];
+        const fullLinks = Array.isArray(full.links) ? (full.links as unknown[]) : [];
+        data = { ...full, links: createLinks.length ? createLinks : fullLinks };
+      }
+    }
     const unit = units.length === 1 ? units[0] : null;
     const returnedAmount = record(unit?.amount ?? null);
     const returnedValue = moneyField(returnedAmount, 'value');

@@ -102,6 +102,6 @@ export default async function PricingPage() {
         <PricingClient sku={card.sku} enabled={card.buyable} mode={card.mock ? 'sandbox' : 'paypal'} reason={card.reason} />
       </article>;
     })}</div>
-    <section className="card pricing-section"><h2>How checkout stays verifiable</h2><ol className="pricing-steps"><li>Guests are sent to sign in before checkout.</li><li>Signed-in users receive the provider approval URL returned by the server when PayPal REST is configured.</li><li>The server reloads the active product price, checks approval and platform controls, and verifies capture before granting credits or access.</li><li>Mock sandbox purchases remain separate, zero-price test records and are never presented as live PayPal orders.</li></ol><div className="form-actions"><Link className="button button-secondary" href="/billing">Open Billing &amp; credits</Link></div></section>
+    <section className="card pricing-section"><h2>Payments, made simple</h2><ol className="pricing-steps"><li>You pay once — credits and passes never auto-renew.</li><li>Checkout is handled securely by PayPal.</li><li>Credits and pass access are added to your account automatically right after payment confirmation.</li><li>Questions? The <Link href="/contact">contact form</Link> reaches us directly, or email <a href="mailto:support@ymlux.shop">support@ymlux.shop</a>.</li></ol><div className="form-actions"><Link className="button button-secondary" href="/billing">Open Billing &amp; credits</Link></div></section>
   </ToolShell>;
 }

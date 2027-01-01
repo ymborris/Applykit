@@ -91,6 +91,38 @@ describe('payment provider framework', () => {
     expect(body).not.toHaveProperty('billing_cycle');
     expect(body.purchase_units[0].amount).toEqual({ currency_code: 'USD', value: '9.99' });
   });
+  it('re-reads the order authoritatively when a live account returns a minimal create response', async () => {
+    // Reported live behavior: status CREATED, links present, but no
+    // purchase_units echo. Verification must use the server-side GET.
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        status: 'CREATED',
+        links: [{ rel: 'approve', href: 'https://www.paypal.com/approve' }],
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-1',
+        status: 'CREATED',
+        purchase_units: [{ reference_id: 'default', custom_id: 'purchase-1', amount: { currency_code: 'USD', value: '9.99' } }],
+        links: [{ rel: 'approve', href: 'https://www.paypal.com/approve' }],
+      }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'live', PAYPAL_TRANSPORT: 'rest', ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_LIVE_CLIENT_ID: 'live-client', PAYPAL_LIVE_CLIENT_SECRET: 'live-secret',
+    }), asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    expect(checkout.providerReference).toBe('ORDER-1');
+    expect(checkout.checkoutUrl).toBe('https://www.paypal.com/approve');
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      'https://api-m.paypal.com/v1/oauth2/token',
+      'https://api-m.paypal.com/v2/checkout/orders',
+      'https://api-m.paypal.com/v2/checkout/orders/ORDER-1',
+    ]);
+    const createInit = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(new Headers(createInit.headers).get('Prefer')).toBe('representation=full');
+  });
+
   it('accepts the PayPal echo when reference_id is normalized but custom_id matches', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
