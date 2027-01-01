@@ -244,7 +244,7 @@ export class PayPalRestProvider implements PaymentProvider {
     } catch {
       throw new ApiError('PayPal authentication could not be reached.', 502);
     }
-    if (!response.ok) throw new ApiError(`PayPal ${this.config.mode} authentication failed.`, 502);
+    if (!response.ok) throw await this.requestFailed(response, 'authentication');
     const data = await this.readJson(response, 'PayPal returned an invalid authentication response.');
     const accessToken = stringField(data, 'access_token');
     if (!accessToken) throw new ApiError('PayPal returned an invalid authentication response.', 502);
@@ -265,8 +265,46 @@ export class PayPalRestProvider implements PaymentProvider {
     } catch {
       throw new ApiError('PayPal could not be reached.', 502);
     }
-    if (!response.ok) throw new ApiError(`PayPal ${this.config.mode} request failed.`, 502);
+    if (!response.ok) throw await this.requestFailed(response);
     return response;
+  }
+
+  /**
+   * Turns a non-ok PayPal HTTP response into an actionable error: the HTTP
+   * status plus PayPal's error name, message, and debug_id (the identifier
+   * PayPal support asks for). Nothing secret is exposed - these fields are
+   * PayPal's own diagnostic payload.
+   */
+  private async requestFailed(response: Response, label = 'request'): Promise<ApiError> {
+    let detail = '';
+    let debugId = '';
+    try {
+      const body = await response.text();
+      let parsed: Record<string, unknown> | null = null;
+      try { parsed = JSON.parse(body) as Record<string, unknown>; } catch { parsed = null; }
+      if (parsed) {
+        const name = stringField(parsed, 'name') ?? '';
+        const message = stringField(parsed, 'message') ?? '';
+        debugId = stringField(parsed, 'debug_id') ?? '';
+        const issues = Array.isArray(parsed.details)
+          ? parsed.details.map(record)
+            .map((entry) => stringField(entry, 'issue') || stringField(entry, 'description'))
+            .filter(Boolean)
+            .slice(0, 2)
+          : [];
+        detail = [name, message || issues.join(', ')].filter(Boolean).join(': ');
+        if (!detail && issues.length) detail = issues.join(', ');
+      } else if (body) {
+        detail = body;
+      }
+    } catch {
+      // body unreadable - fall through with the status alone
+    }
+    detail = detail.replace(/\s+/g, ' ').trim().slice(0, 240);
+    debugId = debugId.trim();
+    console.error('[paypal] request failed', JSON.stringify({ mode: this.config.mode, status: response.status, detail, debugId }));
+    const parts = [`HTTP ${response.status}`, detail, debugId ? `debug_id=${debugId}` : ''].filter(Boolean);
+    return new ApiError(`PayPal ${this.config.mode} ${label} failed (${parts.join('; ')}).`, 502);
   }
 
   async createCheckout(input: CheckoutInput): Promise<CheckoutResult> {

@@ -123,6 +123,20 @@ describe('payment provider framework', () => {
     expect(new Headers(createInit.headers).get('Prefer')).toBe('representation=full');
   });
 
+  it('surfaces the PayPal status, error name, and debug_id when a request fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        name: 'INVALID_CLIENT', message: 'Client authentication failed', debug_id: 'dbg-123',
+      }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'live', PAYPAL_TRANSPORT: 'rest', ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_LIVE_CLIENT_ID: 'live-client', PAYPAL_LIVE_CLIENT_SECRET: 'wrong-secret',
+    }), asFetch(fetchMock));
+    await expect(provider.createCheckout(checkoutInput)).rejects.toThrow(
+      'PayPal live authentication failed (HTTP 401; INVALID_CLIENT: Client authentication failed; debug_id=dbg-123).',
+    );
+  });
+
   it('proceeds to checkout when the live gateway refuses the order re-read', async () => {
     // The create response and the GET re-read both lack units; checkout must
     // still start, with capture-time verification remaining the money gate.
