@@ -25,6 +25,9 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The Workers free plan caps the compressed worker at 3,072 KiB; minification
+  // keeps us comfortably under it as features grow.
+  "minify": true,
   "keep_vars": true,
   "assets": {
     "binding": "ASSETS",
