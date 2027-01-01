@@ -11,7 +11,7 @@ export type NavigationItem = {
 
 /** Pricing is deliberately penultimate and Account is last in every surface. */
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
-  { href: '/', label: 'Home', icon: 'home' },
+  { href: '/', label: 'Home', icon: 'home', primary: true },
   { href: '/job-seekers', label: 'Job Seekers', icon: 'cv', className: 'nav-job-seekers', primary: true },
   { href: '/seller/studio', label: 'Seller Tools', icon: 'seller', className: 'nav-secondary-tool', primary: true },
   { href: '/students', label: 'Students', icon: 'account', className: 'nav-secondary-tool', primary: true },
