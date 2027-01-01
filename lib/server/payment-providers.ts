@@ -304,20 +304,33 @@ export class PayPalRestProvider implements PaymentProvider {
     let units = Array.isArray(data.purchase_units)
       ? data.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
       : [];
-    if (units.length === 0) {
+    let echoAvailable = units.length > 0;
+    if (!echoAvailable) {
       // Some live accounts return a minimal create representation
-      // (id, status, links — no purchase_units echo). Verification is done
-      // against the AUTHORITATIVE server-side order read instead of the
-      // create echo, so the money checks stay strict.
-      const fetched = await this.request(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
-      const full = await this.readJson(fetched, 'PayPal returned an invalid order.');
-      units = Array.isArray(full.purchase_units)
-        ? full.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
-        : [];
-      if (units.length > 0) {
-        const createLinks = Array.isArray(data.links) ? (data.links as unknown[]) : [];
-        const fullLinks = Array.isArray(full.links) ? (full.links as unknown[]) : [];
-        data = { ...full, links: createLinks.length ? createLinks : fullLinks };
+      // (id, status, links — no purchase_units echo). Re-read the order
+      // authoritatively and verify against that full representation. If the
+      // re-read itself fails or still shows no units, DO NOT block checkout:
+      // the amount was set server-side from the database, and the money gate
+      // lives at capture time (assertCaptureAmount on the return path plus
+      // the amount/currency check in the signed-webhook grant path).
+      try {
+        const fetched = await this.request(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
+        const full = await this.readJson(fetched, 'PayPal returned an invalid order.');
+        units = Array.isArray(full.purchase_units)
+          ? full.purchase_units.map(record).filter((unit): unit is Record<string, unknown> => Boolean(unit))
+          : [];
+        echoAvailable = units.length > 0;
+        if (echoAvailable) {
+          const createLinks = Array.isArray(data.links) ? (data.links as unknown[]) : [];
+          const fullLinks = Array.isArray(full.links) ? (full.links as unknown[]) : [];
+          data = { ...full, links: createLinks.length ? createLinks : fullLinks };
+        }
+      } catch (reReadError) {
+        console.error('[paypal] create order re-read failed', JSON.stringify({
+          mode: this.config.mode,
+          orderId,
+          error: reReadError instanceof Error ? reReadError.message : String(reReadError),
+        }));
       }
     }
     const unit = units.length === 1 ? units[0] : null;
@@ -330,9 +343,9 @@ export class PayPalRestProvider implements PaymentProvider {
     // server-side purchase exactly — this check never loosens the money match.
     const referenceMatches = Boolean(unit)
       && (stringField(unit, 'reference_id') === reference || stringField(unit, 'custom_id') === reference);
-    if (!unit || !referenceMatches
+    if (echoAvailable && (!unit || !referenceMatches
       || !returnedValue || Number(returnedValue).toFixed(2) !== Number(amount).toFixed(2)
-      || returnedCurrency?.toUpperCase() !== currency) {
+      || returnedCurrency?.toUpperCase() !== currency)) {
       const diagnostic = {
         mode: this.config.mode,
         units: units.length,
@@ -351,6 +364,13 @@ export class PayPalRestProvider implements PaymentProvider {
         + `mode=${diagnostic.mode}).`,
         502,
       );
+    }
+    if (!echoAvailable) {
+      console.error('[paypal] create echo unavailable - proceeding on capture-time verification', JSON.stringify({
+        mode: this.config.mode,
+        orderId,
+        status: stringField(data, 'status'),
+      }));
     }
     const links = Array.isArray(data.links) ? data.links : [];
     const approval = links.map(record).find((link) => {

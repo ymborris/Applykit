@@ -123,6 +123,26 @@ describe('payment provider framework', () => {
     expect(new Headers(createInit.headers).get('Prefer')).toBe('representation=full');
   });
 
+  it('proceeds to checkout when the live gateway refuses the order re-read', async () => {
+    // The create response and the GET re-read both lack units; checkout must
+    // still start, with capture-time verification remaining the money gate.
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
+      .mockResolvedValueOnce(jsonResponse({
+        id: 'ORDER-2',
+        status: 'CREATED',
+        links: [{ rel: 'approve', href: 'https://www.paypal.com/approve' }],
+      }))
+      .mockResolvedValueOnce(new Response('gateway hiccup', { status: 500 }));
+    const provider = new PayPalRestProvider(getPayPalConfig({
+      PAYPAL_MODE: 'live', PAYPAL_TRANSPORT: 'rest', ALLOW_LIVE_PAYMENTS: 'true',
+      PAYPAL_LIVE_CLIENT_ID: 'live-client', PAYPAL_LIVE_CLIENT_SECRET: 'live-secret',
+    }), asFetch(fetchMock));
+    const checkout = await provider.createCheckout(checkoutInput);
+    expect(checkout.providerReference).toBe('ORDER-2');
+    expect(checkout.checkoutUrl).toBe('https://www.paypal.com/approve');
+  });
+
   it('accepts the PayPal echo when reference_id is normalized but custom_id matches', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ access_token: 'test-token', expires_in: 3600 }))
