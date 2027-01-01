@@ -1,6 +1,6 @@
 # ApplyKit
 
-A lxocal-first. ApplyKit MVP built with Next.js, React, TypeScript, and Supabase. The approved product rules and official-source research are in [`docs/BUILD_SPEC.md`](docs/BUILD_SPEC.md).
+A lxoncal-first. ApplyKit MVP built with Next.js, React, TypeScript, and Supabase. The approved product rules and official-source research are in [`docs/BUILD_SPEC.md`](docs/BUILD_SPEC.md).
 
 ## Current status
 
