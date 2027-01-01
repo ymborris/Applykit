@@ -318,10 +318,10 @@ export class PayPalRestProvider implements PaymentProvider {
 
     const response = await this.request('/v2/checkout/orders', {
       method: 'POST',
-      // representation=full asks PayPal to echo the created order including
-      // its purchase_units; some live accounts answer minimally regardless,
-      // which the GET-based fallback below handles authoritatively.
-      headers: { 'Content-Type': 'application/json', 'Prefer': 'representation=full', 'PayPal-Request-Id': idempotencyKey },
+      // No extra headers beyond the documented set: PayPal's live gateway
+      // rejects the request as schema-invalid when "Prefer" is sent. The
+      // GET-based fallback below verifies the order authoritatively instead.
+      headers: { 'Content-Type': 'application/json', 'PayPal-Request-Id': idempotencyKey },
       body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{

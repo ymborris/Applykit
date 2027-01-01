@@ -30,6 +30,9 @@ a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
+/* No horizontal page scroll: overflowing content must never require
+   scrolling sideways to reach header actions. */
+html, body { overflow-x: clip; }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 img { max-width: 100%; }
 

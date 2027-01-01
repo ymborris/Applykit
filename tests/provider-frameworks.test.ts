@@ -120,7 +120,9 @@ describe('payment provider framework', () => {
       'https://api-m.paypal.com/v2/checkout/orders/ORDER-1',
     ]);
     const createInit = fetchMock.mock.calls[1][1] as RequestInit;
-    expect(new Headers(createInit.headers).get('Prefer')).toBe('representation=full');
+    const createHeaders = new Headers(createInit.headers);
+    expect(createHeaders.get('Prefer')).toBeNull();
+    expect(createHeaders.get('PayPal-Request-Id')).toBe(checkoutInput.idempotencyKey);
   });
 
   it('surfaces the PayPal status, error name, and debug_id when a request fails', async () => {
