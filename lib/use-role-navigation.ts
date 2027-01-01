@@ -23,5 +23,5 @@ export function useRoleNavigation() {
     return () => { active = false; };
   }, [client, session]);
 
-  return { items: navigationForRole(isAdmin), isAdmin, session, checked };
+  return { items: navigationForRole(isAdmin), isAdmin, session, checked, client };
 }
