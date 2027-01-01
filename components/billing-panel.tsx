@@ -226,7 +226,21 @@ export function BillingPanel() {
     }
   }
 
-  async function completePayPalPurchase(purchaseId: string) {
+  // "Complete payment" on a pending PayPal purchase means: finish the
+  // approval the buyer started. If PayPal's approval link is stored, resume
+  // it (a capture attempt before approval is always rejected with
+  // ORDER_NOT_APPROVED). Only when no link exists do we ask the server to
+  // process the return directly.
+  function completePayPalPurchase(purchase: Purchase) {
+    if (purchase.checkout_url) {
+      setNotice('Opening PayPal to approve your payment…');
+      window.location.assign(purchase.checkout_url);
+      return;
+    }
+    void resumePayPalCapture(purchase.id);
+  }
+
+  async function resumePayPalCapture(purchaseId: string) {
     const result = await apiAction(
       '/api/payments/paypal/capture',
       { purchaseId },
@@ -250,7 +264,7 @@ export function BillingPanel() {
     params.delete('purchaseId');
     const query = params.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
-    void completePayPalPurchase(purchaseId);
+    void resumePayPalCapture(purchaseId);
   }, [session]);
 
   async function checkout(product: Product) {
@@ -285,7 +299,7 @@ export function BillingPanel() {
       return <span className="small muted">Capture recorded · waiting for signed webhook</span>;
     }
     if (purchase.status === 'pending' && ownsCurrentProvider && payPalRest) {
-      return <div className="inline-actions"><button className="button button-primary button-small" type="button" onClick={() => completePayPalPurchase(purchase.id)} disabled={Boolean(busy)}>Complete PayPal payment</button><button className="button button-secondary button-small" type="button" onClick={() => apiAction('/api/purchases/cancel', { purchaseId: purchase.id }, `cancel:${purchase.id}`, 'Pending purchase cancelled.')} disabled={Boolean(busy)}>Cancel</button></div>;
+      return <div className="inline-actions"><button className="button button-primary button-small" type="button" onClick={() => completePayPalPurchase(purchase)} disabled={Boolean(busy)}>Complete payment</button><button className="button button-secondary button-small" type="button" onClick={() => apiAction('/api/purchases/cancel', { purchaseId: purchase.id }, `cancel:${purchase.id}`, 'Pending purchase cancelled.')} disabled={Boolean(busy)}>Cancel</button></div>;
     }
     if (purchase.status === 'paid') {
       return <div className="inline-actions">{ownsCurrentProvider && (mockSandbox || payPalRest) ? <button className="button button-danger button-small" type="button" onClick={() => apiAction('/api/purchases/refund', { purchaseId: purchase.id }, `refund:${purchase.id}`, mockSandbox ? 'Test refund recorded and compensation applied.' : 'PayPal refund processed.')} disabled={Boolean(busy)}>{mockSandbox ? 'Refund test purchase' : 'Refund via PayPal'}</button> : null}<button className="button button-secondary button-small" type="button" onClick={() => apiAction('/api/purchases/receipt', { purchaseId: purchase.id }, `receipt:${purchase.id}`, mockSandbox ? 'Receipt created in mock mode; no email was sent.' : 'Receipt request processed.')} disabled={Boolean(busy)}>Email receipt</button></div>;

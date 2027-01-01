@@ -13,12 +13,12 @@ export type NavigationItem = {
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { href: '/', label: 'Home', icon: 'home' },
   { href: '/job-seekers', label: 'Job Seekers', icon: 'cv', className: 'nav-job-seekers', primary: true },
+  { href: '/seller/studio', label: 'Seller Tools', icon: 'seller', className: 'nav-secondary-tool', primary: true },
   { href: '/tools', label: 'All Tools', icon: 'grid', className: 'nav-secondary-tool', primary: true },
   { href: '/passport-photo-maker', label: 'Passport Photo', icon: 'passport', primary: true },
   { href: '/image-to-pdf', label: 'PDF Tools', icon: 'pdf', className: 'nav-pdf-tools', primary: true },
   { href: '/image/converter', label: 'Image Tools', icon: 'image', className: 'nav-image-tools' },
   { href: '/students', label: 'Students', icon: 'account', className: 'nav-secondary-tool', primary: true },
-  { href: '/seller/studio', label: 'Seller', icon: 'seller', className: 'nav-secondary-tool' },
   { href: '/translate', label: 'Translate', icon: 'translate', className: 'nav-secondary-tool' },
   { href: '/pricing', label: 'Pricing', icon: 'credits' },
   { href: '/account', label: 'Account', icon: 'account' },

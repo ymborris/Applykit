@@ -18,6 +18,10 @@ export function SiteHeader({ logoUrl }: { logoUrl?: string }) {
   // destination stays reachable through the Options panel.
   const primaryLinks = items.filter((item) => item.primary).map(navLink);
   const allLinks = items.map(navLink);
+  // The desktop Options panel lists ONLY what is not already visible in the
+  // bar; Pricing is always shown as its own chip, so it never appears here.
+  // The small-screen menu keeps the full list.
+  const panelLinks = items.filter((item) => !item.primary && item.href !== '/pricing').map(navLink);
 
   return <header className="site-header">
     <div className="container header-inner">
@@ -31,6 +35,6 @@ export function SiteHeader({ logoUrl }: { logoUrl?: string }) {
       </div>
     </div>
     {menuOpen ? <nav className="mobile-nav container" id="site-options-navigation" aria-label="Site navigation">{allLinks}</nav> : null}
-    {menuOpen ? <nav className="header-options-panel" aria-label="Site options">{allLinks}</nav> : null}
+    {menuOpen ? <nav className="header-options-panel" aria-label="Site options">{panelLinks}</nav> : null}
   </header>;
 }
