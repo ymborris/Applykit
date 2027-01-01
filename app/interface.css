@@ -456,6 +456,7 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 .header-options-panel a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 9px; color: var(--ink); font-size: 13px; font-weight: 700; }
 .header-options-panel a:hover, .header-options-panel a.active { color: var(--primary); background: var(--primary-soft); }
 .header-options-panel a svg, .header-options-panel button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.header-options-divider { height: 1px; margin: 8px 6px; background: var(--line); }
 .header-options-panel .header-signout { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: none; border-radius: 9px; background: none; color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; text-align: left; }
 .header-options-panel .header-signout:hover { color: var(--primary); background: var(--primary-soft); }
 @media (max-width: 1050px) {

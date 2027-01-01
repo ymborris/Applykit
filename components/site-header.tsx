@@ -31,13 +31,16 @@ export function SiteHeader({ logoUrl }: { logoUrl?: string }) {
       window.location.assign('/');
     }
   }
+  // Desktop Options panel: the destinations that have no place in the bar
+  // (Home, Image Tools, Translate, and Admin for admins), then the account
+  // utilities - directly beneath the button, no page links duplicated from
+  // the bar, no Pricing (its chip is always visible). Account lives in the
+  // utility block ("Account & purchases" / "Sign in"), so it is not repeated
+  // as a page link. The small-screen menu keeps the full list.
+  const panelLinks = items.filter((item) => !item.primary && item.href !== '/pricing' && item.href !== '/account').map(navLink);
   const panelContent = !checked ? null
-    : session ? <>
-      <Link href="/billing"><Icon name="credits" /><span>Billing &amp; credits</span></Link>
-      <Link href="/account"><Icon name="account" /><span>Account &amp; purchases</span></Link>
-      <button className="header-signout" type="button" onClick={signOut}><Icon name="close" /><span>Sign out</span></button>
-    </>
-    : <Link href="/account"><Icon name="account" /><span>Sign in / Create account</span></Link>;
+    : session ? <>{panelLinks}<div className="header-options-divider" /><Link href="/billing"><Icon name="credits" /><span>Billing &amp; credits</span></Link><Link href="/account"><Icon name="account" /><span>Account &amp; purchases</span></Link><button className="header-signout" type="button" onClick={signOut}><Icon name="close" /><span>Sign out</span></button></>
+    : <>{panelLinks}<div className="header-options-divider" /><Link href="/account"><Icon name="account" /><span>Sign in / Create account</span></Link></>;
 
   return <header className="site-header">
     <div className="container header-inner">
@@ -51,6 +54,6 @@ export function SiteHeader({ logoUrl }: { logoUrl?: string }) {
       </div>
     </div>
     {menuOpen ? <nav className="mobile-nav container" id="site-options-navigation" aria-label="Site navigation">{allLinks}</nav> : null}
-    {menuOpen ? <nav className="header-options-panel" aria-label="Account and options">{panelContent}</nav> : null}
+    {menuOpen ? <nav className="header-options-panel" aria-label="Site options">{panelContent}</nav> : null}
   </header>;
 }
