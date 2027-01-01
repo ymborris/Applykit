@@ -60,7 +60,7 @@ export function PricingClient({ sku, enabled, mode, reason }: {
   if (!checked) return <button className="button button-secondary button-small" type="button" disabled>Checking account…</button>;
   if (!enabled) return <button className="button button-secondary button-small" type="button" disabled title={reason}>{reason || 'Checkout unavailable'}</button>;
   return <>
-    <button className="button button-primary button-small" type="button" disabled={busy} onClick={buy}>{busy ? 'Starting checkout…' : !session ? 'Sign in to buy' : mode === 'sandbox' ? 'Start sandbox test' : 'Buy now'}</button>
+    <button className="button button-primary button-small" type="button" disabled={busy} onClick={buy}>{busy ? 'Starting checkout…' : !session ? 'Sign in to buy' : 'Buy now'}</button>
     {message ? <p className="small form-error" role="alert">{message}</p> : null}
     {purchaseId ? <Link className="button button-secondary button-small" href={`/billing?purchaseId=${encodeURIComponent(purchaseId)}`}>Complete in Billing</Link> : null}
   </>;

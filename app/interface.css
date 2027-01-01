@@ -363,8 +363,12 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 /* Shared role-aware navigation, grouped catalog, and tool shell. */
 .main-nav a { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .main-nav a svg, .mobile-nav a svg, .tool-sidebar a svg, .site-footer nav a svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.mobile-menu-button { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; }
-.mobile-menu-button svg { width: 22px; height: 22px; }
+.mobile-menu-button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; font-size: 13px; font-weight: 800; }
+.mobile-menu-button svg { width: 20px; height: 20px; flex: 0 0 auto; }
+@media (max-width: 1050px) {
+  .mobile-menu-button { padding: 9px; }
+  .mobile-menu-button .options-label { display: none; }
+}
 .mobile-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 14px; }
 .mobile-nav a { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; }
 .mobile-nav a:hover { background: var(--primary-soft); color: var(--primary); }

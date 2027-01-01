@@ -22,7 +22,7 @@ export function SiteHeader({ logoUrl }: { logoUrl?: string }) {
       <nav className="main-nav" aria-label="Main navigation">{navLinks}</nav>
       <div className="header-actions">
         <Link href="/pricing" className="header-pricing">Pricing</Link>
-        <button className="mobile-menu-button" type="button" aria-label={menuOpen ? 'Close options menu' : 'Open options menu'} aria-expanded={menuOpen} aria-controls="site-options-navigation" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} /></button>
+        <button className="mobile-menu-button" type="button" aria-label={menuOpen ? 'Close options menu' : 'Open options menu'} aria-expanded={menuOpen} aria-controls="site-options-navigation" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} /><span className="options-label">Options</span></button>
       </div>
     </div>
     {menuOpen ? <nav className="mobile-nav container" id="site-options-navigation" aria-label="Site navigation">{navLinks}</nav> : null}
