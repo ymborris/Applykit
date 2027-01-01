@@ -363,12 +363,8 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 /* Shared role-aware navigation, grouped catalog, and tool shell. */
 .main-nav a { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .main-nav a svg, .mobile-nav a svg, .tool-sidebar a svg, .site-footer nav a svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.mobile-menu-button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; font-size: 13px; font-weight: 800; }
+.mobile-menu-button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; font-size: 13px; font-weight: 800; flex: 0 0 auto; }
 .mobile-menu-button svg { width: 20px; height: 20px; flex: 0 0 auto; }
-@media (max-width: 1050px) {
-  .mobile-menu-button { padding: 9px; }
-  .mobile-menu-button .options-label { display: none; }
-}
 .mobile-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 14px; }
 .mobile-nav a { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 700; }
 .mobile-nav a:hover { background: var(--primary-soft); color: var(--primary); }
@@ -413,6 +409,13 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
   .main-nav { gap: 10px; font-size: 12px; }
   .main-nav a { padding: 6px; }
 }
+/* Guard: between 1051px and 1280px a full nav could push the header
+   actions (Pricing + Options) off-screen. Squeeze the nav in that band
+   so the actions always stay on screen. */
+@media (max-width: 1280px) and (min-width: 1051px) {
+  .main-nav { gap: 6px; min-width: 0; }
+  .main-nav a { padding: 5px 6px; font-size: 11px; }
+}
 @media (max-width: 1050px) {
   .main-nav { display: none; }
   .mobile-menu-button { display: inline-flex; }
@@ -437,7 +440,7 @@ body { background: radial-gradient(circle at 8% 0%, rgba(87, 87, 214, 0.05), tra
 }
 
 /* Desktop options menu: vertical unlock panel + header Pricing link (founder request). */
-.header-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.header-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; flex: 0 0 auto; }
 .header-pricing { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--primary); background: white; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .header-pricing:hover, .header-pricing.active { background: var(--primary-soft); border-color: var(--primary); }
 .header-inner { gap: 12px; }
