@@ -23,7 +23,8 @@ build/            how the files are made (Python, reportlab + PyMuPDF + Pillow)
   verify.py         build checks + claims/tone lint (run before uploading)
   build.sh          one command: build + verify (--shots also refreshes images)
   fonts/            Liberation Sans (SIL/OFL-style licence, see LICENSE-Liberation.txt)
-dist/             the shippable bundle + zip (generated, gitignored)
+dist/             the shippable bundle (generated, gitignored)
+release/          OnePageDay-v1.0.zip - the exact file to upload to Gumroad (tracked)
 preview/          PNG renders of every page (generated, gitignored)
 marketing/
   gumroad-listing.md          paste-ready listing, price, FAQ, launch checklist
@@ -38,7 +39,8 @@ cd products/one-page-day/build
 ./build.sh --shots          # installs deps into ../../../.pylibs on first run
 ```
 
-Then upload `dist/OnePageDay-v1.0.zip` and the images in `marketing/img/`.
+Then upload `release/OnePageDay-v1.0.zip` (a copy of `dist/OnePageDay-v1.0.zip`)
+and the images in `marketing/img/`.
 
 `verify.py` is the gate. It checks page sizes against both paper codes, that every
 form field sits inside the printable area and does not overlap another field, that
@@ -65,3 +67,6 @@ currently passes with 0 failures and 0 warnings.
 - **No scores, no streaks, nothing that grades the user.** Same rule in the CSV and the XLSX.
 - **Plain formats.** PDF with standard AcroForm fields and UTF-8 CSV. No proprietary wrapper.
 - **No medical claims, anywhere.** "ADHD" may describe who it is for, never what it does.
+- **Liberation Sans, embedded, licence kept** in `build/fonts/`. Form fields themselves use
+  Helvetica, because ReportLab restricts AcroForm appearance fonts to the standard 14 and
+  Helvetica is metrically identical, so typed text still lands on the printed rules.

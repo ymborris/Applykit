@@ -119,8 +119,17 @@ def render_example(path, size):
 
 
 def make_zip():
-    """one archive, ready to attach to the Gumroad product"""
-    return shutil.make_archive(STAGE, "zip", root_dir=DIST, base_dir=os.path.basename(STAGE))
+    """one archive, ready to attach to the Gumroad product.
+
+    A copy lands in ../release/ because that folder is tracked: it is the artefact
+    that actually gets uploaded, and it should survive a wiped build directory.
+    """
+    archive = shutil.make_archive(STAGE, "zip", root_dir=DIST, base_dir=os.path.basename(STAGE))
+    release = os.path.abspath(os.path.join(HERE, "..", "release"))
+    os.makedirs(release, exist_ok=True)
+    kept = os.path.join(release, os.path.basename(archive))
+    shutil.copyfile(archive, kept)
+    return kept
 
 
 if __name__ == "__main__":
