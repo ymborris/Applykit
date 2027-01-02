@@ -95,12 +95,19 @@ direct fee drops to 5% + $0.50, which is a real reason to bundle rather than dis
    v2 feature that requires an account breaks the core claim; keep the app additive.
 2. **"Undated"** → never ship a dated variant as the main file. A dated *optional*
    extra is fine and is the most-requested tweak.
-3. **The free-upgrade promise for the web companion** (currently in the listing FAQ) →
-   this is a real liability. Options: (a) keep it — it protects the $39 price and
-   pre-sells Phase 2; (b) soften to "you'll hear about it first, and there will be a
-   discount". **Decision needed before launch.** If (a), ship the app or honour it in
-   the form of a refund offer; do not let it quietly die.
-4. **No medical claims** → enforced by `build/verify.py`. ADHD appears as an audience,
+3. **The companion app is a separate purchase.** *(decided 2026-01-02)* Earlier drafts bundled
+   the unbuilt app into the price of the planner, which is a liability on something that does
+   not exist yet. That formulation is retired: `verify.py` rejects it in any built artefact,
+   and it is gone from the listing, the guide FAQ and the storefront images. The agreed wording,
+   used verbatim in `gumroad-listing.md`, `build/content.py` → `GUIDE_FAQ`, and this memo:
+   > "A local-first companion app is planned as an optional upgrade. The printable/spreadsheet system is complete on its own — you'll never need a subscription to use v1. V1 buyers receive free updates to these files and early-bird pricing for the app when it launches. No release date is promised."
+   What we *do* owe a v1 buyer: every future update to these files, and early-bird pricing on the
+   app whenever it ships. Gumroad's version notifications deliver the first automatically.
+4. **No website until there is one.** *(decided 2026-01-02)* Gumroad is the storefront. Nothing
+   in the product prints a URL — no domain was registered and no invented address should ever
+   ship inside a PDF a customer keeps forever. The site constant has been deleted from
+   `build/content.py`; the only printed contact is "Support: support@ymlux.shop".
+5. **No medical claims** → enforced by `build/verify.py`. ADHD appears as an audience,
    never as a claim; the disclaimer is printed in the guide and the listing.
 
 ## 5. v1.1 candidates (from the first 30 days of replies)
@@ -120,6 +127,8 @@ Same four pages on screen. No account. Data in the browser (IndexedDB / OPFS),
 collaboration, notifications, AI, dashboards. The moment the app needs an account or
 shows a streak, it has become the thing this product exists to escape.
 
+Price it as a separate optional upgrade, with early-bird pricing for v1 buyers — an entitlement,
+never a bundle that retro-justifies the planner price.
 Why it is worth doing: it converts a $39 one-off into a defensible product line,
 it is the same design system already written in code (`build/pages.py`), and the
 "we made the paper into an app that is still just paper" story writes itself.

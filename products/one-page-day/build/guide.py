@@ -193,7 +193,7 @@ def build(path: str, page: str):
         canv.setFont(ITAL, 6.8)
         canv.drawString(side, bottom - m(9.0),
                         f"{C.BRAND} v{C.VERSION}  ·  undated pages, open formats, no subscription")
-        canv.drawRightString(m(g["W"]) - side, bottom - m(9.0), C.BRAND_SITE)
+        canv.drawRightString(m(g["W"]) - side, bottom - m(9.0), C.SUPPORT_LINE)
         canv.restoreState()
 
     doc.addPageTemplates([PageTemplate(id="main", frames=[frame], onPage=on_page)])

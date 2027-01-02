@@ -51,12 +51,15 @@ currently passes with 0 failures and 0 warnings.
 
 ## Before the first upload
 
-1. `build/content.py` → set `BRAND_SITE` and `BRAND_EMAIL` to the real domain, rebuild.
+1. Contact is `BRAND_EMAIL` in `build/content.py` (`support@ymlux.shop`) and it is the only
+   contact detail printed anywhere. **There is no product website**: the site constant was
+   deleted on purpose, and `verify.py` now fails any build whose output prints a URL, a `www.`
+   prefix, or a bare domain (the support address excepted).
 2. Print one A4 sheet and one US Letter sheet, then **fill one page on a phone**. Two
    checks that a screen cannot make for you.
-3. Read `marketing/gumroad-listing.md`: the FAQ currently promises the phase-2 local-first
-   companion app to every buyer of v1 for free. That is a commitment - keep it or soften
-   the wording before publishing (see `marketing/positioning-and-pricing.md` §4).
+3. The phase-2 app is an **optional paid upgrade with early-bird pricing for v1 buyers**, never a
+   free entitlement - the agreed wording is quoted in `marketing/positioning-and-pricing.md` §4
+   and rendered verbatim in the guide FAQ and the listing.
 
 ## Design constraints worth keeping
 
@@ -67,6 +70,8 @@ currently passes with 0 failures and 0 warnings.
 - **No scores, no streaks, nothing that grades the user.** Same rule in the CSV and the XLSX.
 - **Plain formats.** PDF with standard AcroForm fields and UTF-8 CSV. No proprietary wrapper.
 - **No medical claims, anywhere.** "ADHD" may describe who it is for, never what it does.
+- **No invented URLs.** Nothing prints a website address; the only contact is "Support:
+  support@ymlux.shop". A site can be added later by changing one constant and rebuilding.
 - **Liberation Sans, embedded, licence kept** in `build/fonts/`. Form fields themselves use
   Helvetica, because ReportLab restricts AcroForm appearance fonts to the standard 14 and
   Helvetica is metrically identical, so typed text still lands on the printed rules.

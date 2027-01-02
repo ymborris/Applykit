@@ -17,7 +17,8 @@ Version 1.0 · prepared 2026-01-02 · every claim below is matched by a file in 
 | Category | Business & Money → Productivity (fallback: Self-improvement) |
 | Cover | `marketing/img/00-thumb-600.png` |
 | Preview images (in order) | `01-the-four-pages.png` → `02-example-week.png` → `04-setup-guide.png` → `03-tracker.png` → `05-whats-not-in-it.png` |
-| Files | `dist/OnePageDay-v1.0.zip` |
+| Files | `release/OnePageDay-v1.0.zip` (a copy of `dist/…zip`, kept in the repo) |
+| Support address | `support@ymlux.shop` — the only contact printed anywhere; no product website exists |
 | Custom thank-you note | see below |
 | Ratings | on |
 | Version notifications | on (this is how you tell buyers about v1.1 and the web companion for free) |
@@ -83,9 +84,11 @@ Anyone looking for a habit tracker, a productivity dashboard, project management
 
 **Is this a subscription?** No. One payment, files are yours, updates are free.
 
-**Will there be a web version?** Yes — a local-first companion app with the same four pages and CSV/PDF export, no account. If you buy this, you get it when it ships. You will never need it to keep using the pages.
+**Will there be an app?** A local-first companion app is planned as an optional upgrade. The printable/spreadsheet system is complete on its own — you'll never need a subscription to use v1. V1 buyers receive free updates to these files and early-bird pricing for the app when it launches. No release date is promised.
 
 **A4 or Letter?** Both included. Pick the size your printer uses and ignore the other folder.
+
+**Support:** support@ymlux.shop — reply to your receipt or write there directly.
 
 ---
 
@@ -109,14 +112,15 @@ tracker row on purpose.
 
 If a page annoys you, change it. That's allowed by the licence and it's the point.
 
-Reply to this email and tell me which box you deleted. I read every one.
+Support: support@ymlux.shop — reply to your receipt or write there, and tell me which box you
+deleted. I read every one.
 — One Page Day
 ```
 
 ## Pricing
 
 - **Launch: $39** for the first 100 sales or 14 days, whichever comes first (whichever you pick, say so in the listing; do not run an endless "launch price").
-- **Standard: $49.** Gumroad "Ask for more, pay what you want" off; set the price directly and raise it once. Buyers who paid $39 get v1.1 and the companion app free — Gumroad emails them.
+- **Standard: $49.** Gumroad "Ask for more, pay what you want" off; set the price directly and raise it once. Buyers who paid $39 get every future update to these files free — Gumroad emails them when the download changes. The planned app is a **paid optional upgrade with early-bird pricing for v1 buyers**, never a free entitlement and never required to use v1.
 - Never discount below **$29**; a $39 planner that is regularly $19 is a $19 planner.
 - Suggested code: `FIRSTPAGE` for 25% off, single use per customer, for partners/newsletter only — keeps the public price intact.
 - Add Gum's "I want this but it's too expensive" (Pay What You Want above the minimum) **off** at launch; turn it on later if you want research on the floor price.
@@ -129,8 +133,8 @@ Say instead what the object is and what it refuses to do. The listing above alre
 ## Launch checklist
 
 1. `cd products/one-page-day/build && PYTHONPATH=../../../.pylibs python3 build.py && python3 verify.py`
-2. Set `BRAND_SITE` / `BRAND_EMAIL` in `build/content.py` to the real domain, rebuild.
-3. Upload `dist/OnePageDay-v1.0.zip`. Check Gumroad's preview of the description on mobile.
+2. Contact details live once in `build/content.py` as `BRAND_EMAIL` (`support@ymlux.shop`); it prints as "Support: support@ymlux.shop" in the guide footer, the licence and `License.txt`. **There is no product website** — do not reintroduce a site variable, `verify.py` fails a build that prints a URL.
+3. Upload `release/OnePageDay-v1.0.zip`. Check Gumroad's preview of the description on mobile.
 4. Cover + 5 previews from `marketing/img/`.
 5. Turn on: receipts, version notifications, ratings. Tax needs nothing from you - Gumroad is the merchant of record and collects sales tax, VAT and GST. Note the change from **1 Feb 2027**: outside the US/Canada, VAT/GST on new sales is included in the listed price and comes out of your earnings, so re-check your net per sale on the first EU order (see `positioning-and-pricing.md` §3).
 6. Test-buy with the sandbox card, print one A4 sheet and one Letter sheet, **fill one page on a phone** — this is the check that catches the 20% of complaints before a customer does.

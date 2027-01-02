@@ -302,7 +302,7 @@ def preview_not(path, w=1400, h=980):
         ("No dates.", "Nothing here can be missed, because nothing here is dated."),
         ("No streaks.", "No counter, no score, no chain to break. A skipped week costs you nothing."),
         ("No app.", "PDFs and a CSV. They will open in ten years and they do not phone home."),
-        ("No subscription.", "One purchase, the files are yours, and the next version is free."),
+        ("No subscription.", "One purchase. The files are yours, and updates to them are free."),
         ("No setup.", "Fifteen minutes once, two minutes a morning. There is nothing to configure."),
         ("No advice.", "It is paper with good structure. Not medical or psychological advice, "
                        "and not a system you have to earn."),

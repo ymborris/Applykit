@@ -9,10 +9,12 @@ BRAND = "One Page Day"
 VERSION = "1.0"
 TAGLINE = "Four undated pages. No app. No streaks. No guilt."
 
-# Set these two before building a release - they are the only places the
-# storefront address appears in the printed pages.
-BRAND_SITE = "onepageday.co"
-BRAND_EMAIL = "hello@onepageday.co"
+# The only contact details that may be printed anywhere in the product. There is
+# no product website, so there is deliberately no site variable: nothing in the
+# pages, the guide, the licence or the store copy prints a URL. verify.py fails a
+# build that introduces one.
+BRAND_EMAIL = "support@ymlux.shop"
+SUPPORT_LINE = "Support: " + BRAND_EMAIL
 
 # --------------------------------------------------------------------------
 # planner pages
@@ -243,10 +245,12 @@ GUIDE_ON_SCREEN = [
 ]
 
 GUIDE_FAQ = [
-    ("Is there an app?",
-     "Not yet. A local-first companion app with the same four pages and CSV/PDF export is planned "
-     "as phase two. Buying this bundle gets you that when it exists, at no extra cost, and you "
-     "will never be required to buy it to keep using the pages."),
+    # wording is contractual - the same sentence appears in the Gumroad listing.
+    ("Will there be an app?",
+     "A local-first companion app is planned as an optional upgrade. The printable/spreadsheet "
+     "system is complete on its own — you'll never need a subscription to use v1. V1 buyers "
+     "receive free updates to these files and early-bird pricing for the app when it launches. "
+     "No release date is promised."),
     ("Why no dates, numbers, or habit tracking?",
      "Because the failure mode of every planner you have abandoned was a blank box with a date "
      "next to it. Undated pages cannot be missed."),
@@ -286,14 +290,14 @@ GUIDE_LICENSE = [
     "bundle, course, template shop, or membership; remove the branding or this licence from the",
     "pages; reproduce the pages inside another commercial product without written permission.",
     "",
-    "Make a working copy for your own use and the licence stays with the original. Questions to",
-    BRAND_EMAIL + ".",
+    "Make a working copy for your own use and the licence stays with the original.",
+    SUPPORT_LINE,
 ]
 
 GUIDE_CREDITS = (
     f"One Page Day v{VERSION} - four undated pages, one tracker, one example week, and this "
     "guide. A4 and US Letter, fillable and print-ready, in open formats. Built by a person who "
-    f"kept abandoning complicated planners. {BRAND_SITE}"
+    "kept abandoning complicated planners."
 )
 
 # --------------------------------------------------------------------------

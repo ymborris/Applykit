@@ -251,6 +251,82 @@ def check_pdf_text():
             fail(f"rendered lint: '{mo.group(0)}' -> ...{ctx[-90:]}...")
 
 
+# ------------------------------------------------------------ branding gate
+# Two decisions are contractual and easy to regress by editing copy, so they are
+# enforced on the *built artefacts*, not just the sources:
+#   1. there is no product website - nothing a customer keeps may print a URL.
+#   2. the phase-2 app is never promised free to v1 buyers; only the agreed
+#      sentence, quoted verbatim, may describe it.
+LEGACY = [r"\bonepageday\b", r"https?://", r"\bwww\."]
+# a bare domain-looking token; the support address is "@ymlux.shop" and is excluded
+BARE_DOMAIN = re.compile(r"(?<!@)\b[a-z0-9][a-z0-9-]{1,}\.(?:co|com|net|org|io|shop|dev|app)\b",
+                         re.I)
+FREE_APP = [r"\bat no (extra )?cost\b", r"\bno extra cost\b", r"\bfor free\b[^.]{0,30}\bapp\b",
+            r"\bfree\b[^.]{0,20}\b(the |that |your )?(companion )?app\b",
+            r"\bapp\b[^.]{0,40}\b(for free|free|included)\b",
+            r"\b(get|gets you|get you)\b[^.]{0,25}\b(app|it)\b[^.]{0,25}\bfree\b"]
+APP_SENTENCE = ("A local-first companion app is planned as an optional upgrade.")
+SUPPORT = "support@ymlux.shop"
+
+
+def artifact_texts():
+    """(label, text) for everything a customer receives."""
+    out = []
+    for root, _dirs, files in os.walk(STAGE):
+        for f in sorted(files):
+            path = os.path.join(root, f)
+            rel = os.path.relpath(path, STAGE)
+            if f.endswith(".pdf"):
+                d = pymupdf.open(path)
+                out.append((rel, "\n".join(pg.get_text() for pg in d)))
+                d.close()
+            elif f.endswith((".txt", ".csv")):
+                out.append((rel, pathlib.Path(path).read_text(encoding="utf-8", errors="replace")))
+            elif f.endswith(".xlsx"):
+                # only cell values: the OOXML boilerplate is full of namespace URIs
+                # (purl.org, w3.org...) that are part of the format, not our copy.
+                import openpyxl
+                wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+                vals = [str(c.value) for ws in wb.worksheets for row in ws.iter_rows()
+                        for c in row if isinstance(c.value, str)]
+                wb.close()
+                out.append((rel, "\n".join(vals)))
+    return out
+
+
+def check_branding():
+    for label, text in artifact_texts():
+        for pat in LEGACY:
+            mo = re.search(pat, text, re.I)
+            if mo:
+                fail(f"branding [{label}]: '{mo.group(0)}' must not ship in a customer file")
+        for mo in BARE_DOMAIN.finditer(text):
+            fail(f"branding [{label}]: bare domain '{mo.group(0)}' - there is no product website")
+        for pat in FREE_APP:
+            mo = re.search(pat, text, re.I)
+            if mo:
+                fail(f"promise lint [{label}]: '{mo.group(0)}' promises the app for free")
+    # every file name inside the upload must be clean too
+    for name in pathlib.Path(STAGE).rglob("*"):
+        if name.is_file() and re.search(r"onepageday\.(co|com)|\bymlux\b", name.name, re.I):
+            fail(f"branding: file name '{name.name}' carries a website")
+    # positive assertions: the support address is printed, the app wording is the agreed one
+    guide_a4 = "\n".join(pg.get_text() for pg in pymupdf.open(
+        os.path.join(STAGE, "03-Setup-Guide", "Start-Here-15-Minute-Guide-A4.pdf")))
+    lic = pathlib.Path(os.path.join(STAGE, "License.txt")).read_text(encoding="utf-8")
+    if SUPPORT not in guide_a4:
+        fail(f"support address '{SUPPORT}' missing from the printed guide")
+    if SUPPORT not in lic:
+        fail(f"support address '{SUPPORT}' missing from License.txt")
+    if "http" in guide_a4.lower() or "www." in guide_a4.lower():
+        fail("the printed guide contains a URL")
+    listing = pathlib.Path(os.path.abspath(os.path.join(HERE, "..", "marketing",
+                                                        "gumroad-listing.md"))).read_text(
+                                                        encoding="utf-8")
+    if APP_SENTENCE not in listing or APP_SENTENCE not in guide_a4:
+        fail("the agreed app wording is not used verbatim in the guide and the listing")
+
+
 def main():
     for size, folder in (("A4", "01-Pages-A4"), ("Letter", "02-Pages-US-Letter")):
         for slug, _name, _fn in pages_specs():
@@ -264,6 +340,7 @@ def main():
                                f"Start-Here-15-Minute-Guide-{size}.pdf"), (4, 5), size)
     check_tracker()
     lint_strings("source", collect_strings())
+    check_branding()
     lint_marketing()
     check_pdf_text()
 
