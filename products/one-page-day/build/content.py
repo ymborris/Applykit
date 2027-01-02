@@ -319,7 +319,7 @@ GUIDE_MANIFEST = [
     ("01-Setup-Guide", "This guide, A4 and US Letter. Open it first: it is fifteen minutes and it "
      "is the only file that tells you which page to use, and when."),
     ("02-Pages-A4", "The four planner pages, A4: brain dump, today, energy menu, weekly reset. Each "
-     "fillsable on screen and printable, plus All-Four-Pages-A4.pdf for one print job."),
+     "fillable on screen and printable, plus All-Four-Pages-A4.pdf for one print job."),
     ("03-Pages-US-Letter", "The same four planner pages on US Letter, same names, plus "
      "All-Four-Pages-Letter.pdf."),
     ("04-Example-Week", "Every page filled in for one filled, deliberately incomplete example week "
@@ -336,7 +336,7 @@ GUIDE_MODES = [
      "month, and it is not a worse version of the product."),
     ("The full loop",
      "Page 01 to empty the head, then the triage boxes to pick what is real, then page 02 for the "
-     "three. Page 03 sits out by the door for the hours where nothing will start, page 04 once a "
+     "three. Page 03 for the hours where nothing will start, page 04 once a "
      "week. An evening page 01 is a top-up, not a second ritual: three lines is enough."),
 ]
 
