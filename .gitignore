@@ -24,3 +24,5 @@ products/one-page-day/preview/
 # so committing the paid PDFs would hand them away for free. Build them locally.
 products/one-page-day/release/
 # store images are marketing, they get published on Gumroad anyway
+# download staging for the paid bundle - never committed, same reason as release/
+deliverables/
