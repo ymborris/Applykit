@@ -20,6 +20,8 @@ build/            how the files are made (Python, reportlab + PyMuPDF + Pillow)
   examples.py       the worked example week (deliberately incomplete)
   poster.py         Gumroad cover + preview images, built from the real pages
   shots.py          PDF -> PNG for visual review and for poster.py
+  review.py         review packet: every page as a PNG + full text dumps (guide,
+                    pages, field map, example week, tracker) -> ../deliverables/
   verify.py         build checks + claims/tone lint (run before uploading)
   build.sh          one command: build + verify (--shots also refreshes images)
   fonts/            Liberation Sans (SIL/OFL-style licence, see LICENSE-Liberation.txt)
