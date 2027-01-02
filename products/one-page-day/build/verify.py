@@ -394,6 +394,36 @@ def check_tracker_hygiene():
         return
     import openpyxl
     wb = openpyxl.load_workbook(xlsx_path)
+    import math
+    # every heading must be readable the moment the file opens - no dragging
+    # column borders to discover what a column is called
+    for name in ("Tracker", "Example week"):
+        if name not in wb.sheetnames:
+            continue
+        ws = wb[name]
+        height = ws.row_dimensions[1].height or 15.0
+        if not ws.freeze_panes:
+            fail("tracker sheet %r has no frozen header row" % name)
+        for i, cell in enumerate(ws[1], 1):
+            if not cell.value:
+                continue
+            letter = openpyxl.utils.get_column_letter(i)
+            wd = ws.column_dimensions[letter].width
+            if not wd:
+                fail("tracker sheet %r column %s (%r) has no width set - Excel will clip it"
+                     % (name, letter, str(cell.value)[:24]))
+                continue
+            per, cur, lines = max(4.0, wd - 1.0), "", 1
+            for word in str(cell.value).split():
+                trial = (cur + " " + word).strip()
+                if len(trial) <= per or not cur:
+                    cur = trial
+                else:
+                    lines += 1
+                    cur = word
+            if lines * 11.5 + 10 > height + 0.6:
+                fail("tracker sheet %r header %r needs %d lines but the header row is %.0fpt tall"
+                     % (name, str(cell.value)[:24], lines, height))
     if "Tracker" not in wb.sheetnames or "Example week" not in wb.sheetnames:
         fail("tracker XLSX sheets are %s, expected a blank Tracker and a separate Example week"
              % wb.sheetnames)

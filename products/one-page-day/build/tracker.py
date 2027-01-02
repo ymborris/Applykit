@@ -15,6 +15,8 @@ from __future__ import annotations
 import csv
 import os
 
+from openpyxl.utils import get_column_letter
+
 import content as C
 import examples as E
 
@@ -67,10 +69,34 @@ def write_csv(path: str, rows=None, header=None):
     return path
 
 
+def fit_header(ws, heads, widths):
+    """Give every column a real width and the header row enough height that each
+    heading shows fully when the file opens. Excel does not auto-fit wrapped
+    header text, so a 7-char column holding "Weekly reset?" shows a clipped stub
+    until the buyer drags every border by hand - which is not acceptable."""
+    lines = 1
+    for head, wd in zip(heads, widths):
+        per = max(4.0, wd - 1.0)              # usable characters in the column
+        words, cur = str(head).split(), ""
+        n = 1
+        for word in words:
+            trial = (cur + " " + word).strip()
+            if len(trial) <= per or not cur:
+                cur = trial
+            else:
+                n += 1
+                cur = word
+        lines = max(lines, n)
+    for i, wd in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = wd
+    ws.row_dimensions[1].height = max(30.0, lines * 11.5 + 10.0)
+    ws.freeze_panes = "A2"
+    return lines
+
+
 def write_xlsx(path: str):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
 
     teal = "215C54"
@@ -118,12 +144,9 @@ def write_xlsx(path: str):
         cell.fill = PatternFill("solid", fgColor=teal)
         cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
         cell.border = Border(bottom=thin)
-    ws.row_dimensions[1].height = 30
-    ws.freeze_panes = "A2"
 
-    widths = [12, 8, 9, 9, 26, 7, 26, 7, 26, 7, 12, 26, 8, 8, 9, 34]
-    for i, wd in enumerate(widths, start=1):
-        ws.column_dimensions[get_column_letter(i)].width = wd
+    widths = [13, 9, 10, 10, 27, 8.6, 27, 8.6, 27, 8.6, 13, 27, 11, 11, 12, 34]
+    fit_header(ws, heads, widths)
 
     # blank on purpose: rows 2-40 are ruled and empty, dropdowns run to row 400,
     # and the worked week lives on its own sheet so nobody has to delete a
@@ -155,7 +178,7 @@ def write_xlsx(path: str):
         cell.font = F(bold=True, size=9, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor=teal)
         cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
-    ws.row_dimensions[1].height = 30
+    fit_header(ws, heads, widths)
     for r, row in enumerate(E.TRACKER_WEEK, start=2):
         for i, v in enumerate(row, start=1):
             cell = ws.cell(row=r, column=i, value=v)
