@@ -1,7 +1,7 @@
 # One Page Day — Gumroad product (v1.0)
 
-A printable planner bundle for busy, overwhelmed adults (ADHD-shaped brains included
-in the design brief, not claimed as a treatment). Four undated pages, one tracker, one
+A printable planner bundle for busy, overwhelmed adults (adults with ADHD are part of the
+design brief, not a claim about what the product does). Four undated pages, one tracker, one
 example week, one 15-minute setup guide. A4 and US Letter, fillable *and* printable PDF,
 open formats, no subscription, no app required.
 
@@ -15,7 +15,8 @@ build/            how the files are made (Python, reportlab + PyMuPDF + Pillow)
   kit.py            page geometry, palette, text/rule/field primitives
   pages.py          the four planner pages
   guide.py          the 15-minute setup guide (platypus flow, A4 + Letter)
-  tracker.py        CSV + XLSX (dropdowns, menu bank, read-me sheet)
+  tracker.py        CSV + XLSX (blank Tracker sheet, worked week on its own sheet,
+                    dropdowns, menu bank, read-me sheet)
   content.py        ALL customer-facing copy in one place  <- edit here
   examples.py       the worked example week (deliberately incomplete)
   poster.py         Gumroad cover + preview images, built from the real pages

@@ -107,7 +107,7 @@ def check_overlap(path):
 
 # --------------------------------------------------------------- data checks
 def check_tracker():
-    csv_path = os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.csv")
+    csv_path = os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.csv")
     heads = [h for _, h, _ in C.TRACKER_COLUMNS]
     with open(csv_path, encoding="utf-8-sig") as fh:
         rows = list(csv.reader(fh))
@@ -116,7 +116,7 @@ def check_tracker():
     for n, r in enumerate(rows[1:], 2):
         if len(r) != len(heads):
             fail(f"tracker CSV row {n} has {len(r)} cells, expected {len(heads)}")
-    ex = os.path.join(STAGE, "05-Example-Week", "Example-Week-Tracker.csv")
+    ex = os.path.join(STAGE, "04-Example-Week", "Example-Week-Tracker.csv")
     with open(ex, encoding="utf-8-sig") as fh:
         ex_rows = list(csv.reader(fh))
     import examples as E
@@ -125,7 +125,7 @@ def check_tracker():
     for n, r in enumerate(ex_rows[1:], 2):
         if len(r) != len(E.TRACKER_HEADER):
             fail(f"example CSV row {n} has {len(r)} cells, expected {len(E.TRACKER_HEADER)}")
-    if not os.path.exists(os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.xlsx")):
+    if not os.path.exists(os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.xlsx")):
         fail("missing tracker XLSX")
 
 
@@ -312,7 +312,7 @@ def check_branding():
             fail(f"branding: file name '{name.name}' carries a website")
     # positive assertions: the support address is printed, the app wording is the agreed one
     guide_a4 = "\n".join(pg.get_text() for pg in pymupdf.open(
-        os.path.join(STAGE, "03-Setup-Guide", "Start-Here-15-Minute-Guide-A4.pdf")))
+        os.path.join(STAGE, "01-Setup-Guide", "Start-Here-15-Minute-Guide-A4.pdf")))
     lic = pathlib.Path(os.path.join(STAGE, "License.txt")).read_text(encoding="utf-8")
     if SUPPORT not in guide_a4:
         fail(f"support address '{SUPPORT}' missing from the printed guide")
@@ -327,20 +327,156 @@ def check_branding():
         fail("the agreed app wording is not used verbatim in the guide and the listing")
 
 
+# ------------------------------------------------------- shipped-copy truth
+# Everything a buyer is told about the files, checked against the files. These
+# gates exist because the earlier drafts made promises the artefacts did not keep.
+BANNED_COLUMNS = re.compile(r"\b(score|scores|percent|%|streak|rating|points|ranking)\b", re.I)
+
+
+def check_example_fit():
+    """no example string may be wider than the field it is typed into"""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    bad = []
+    for size in ("A4", "Letter"):
+        path = os.path.join(STAGE, "04-Example-Week", "Example-Week-%s.pdf" % size)
+        if not os.path.exists(path):
+            continue
+        d = pymupdf.open(path)
+        for pno, page in enumerate(d, 1):
+            for w in (page.widgets() or []):
+                val = str(getattr(w, "field_value", "") or "")
+                if not val or w.field_type_string != "Text":
+                    continue
+                fs = float(w.text_fontsize or 10.0)
+                need = stringWidth(val, "Helvetica", fs)
+                avail = w.rect.width - 4.0
+                if need > avail:
+                    bad.append("%s p%d %s needs %.0fpt, box has %.0fpt: %r"
+                               % (size, pno, w.field_name, need, avail, val))
+        d.close()
+    for b in bad:
+        fail("example text clips: " + b)
+    return len(bad)
+
+
+def check_manifest_matches_tree():
+    """guide page 1 promises a folder list; it has to be the real folder list"""
+    if not os.path.isdir(STAGE):
+        return
+    dirs = sorted(d for d in os.listdir(STAGE) if os.path.isdir(os.path.join(STAGE, d)))
+    files = sorted(f for f in os.listdir(STAGE) if os.path.isfile(os.path.join(STAGE, f)))
+    keys = [k for k, _v in C.GUIDE_MANIFEST]
+    for want in dirs + files:
+        if want not in keys:
+            fail("shipped but unexplained: %s is in the bundle but not in GUIDE_MANIFEST" % want)
+    for k in keys:
+        if k not in dirs + files:
+            fail("GUIDE_MANIFEST promises %s, which is not in the bundle" % k)
+    if keys != sorted(dirs + files):
+        fail("GUIDE_MANIFEST order %s does not match the bundle order %s"
+             % (keys, sorted(dirs + files)))
+
+
+def check_tracker_hygiene():
+    """blank means blank: one row per day, no scoring columns, no strangers' data"""
+    csv_path = os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.csv")
+    xlsx_path = os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.xlsx")
+    if not os.path.exists(csv_path):
+        return
+    lines = pathlib.Path(csv_path).read_text(encoding="utf-8-sig").splitlines()
+    heads = [h.strip('\"') for h in lines[0].split(",")]
+    for h in heads:
+        if BANNED_COLUMNS.search(h):
+            fail("tracker column %r looks like a scoring column" % h)
+    if len(lines) != 1:
+        fail("blank tracker CSV must be header-only, it has %d lines of content" % (len(lines) - 1))
+    if not os.path.exists(xlsx_path):
+        return
+    import openpyxl
+    wb = openpyxl.load_workbook(xlsx_path)
+    if "Tracker" not in wb.sheetnames or "Example week" not in wb.sheetnames:
+        fail("tracker XLSX sheets are %s, expected a blank Tracker and a separate Example week"
+             % wb.sheetnames)
+    tr = wb["Tracker"]
+    dirty = [(r, c.value) for r, row in enumerate(tr.iter_rows(min_row=2, max_row=41), 2)
+             for c in row if c.value not in (None, "")]
+    for r, v in dirty:
+        fail("the blank Tracker sheet contains data in row %d: %r" % (r, str(v)[:40]))
+    terms = set()
+    for dv in tr.data_validations.dataValidation:
+        terms.update(x.strip('\"') for x in (dv.formula1 or "").split(","))
+    if not {"low", "some", "good"} <= terms:
+        fail("tracker dropdowns do not offer the page 03 battery words: %s" % sorted(terms))
+    if "yes" not in terms:
+        fail("tracker dropdowns do not offer yes for the done columns")
+    mb = wb["Menu bank"] if "Menu bank" in wb.sheetnames else None
+    items = 0
+    if mb is not None:
+        for row in mb.iter_rows(values_only=True):
+            for v in row:
+                if isinstance(v, str) and v and not v.isupper() and not v.startswith(
+                        ("MENU BANK", "Not a checklist", "Starters -", "Mains -", "Sides -",
+                         "Desserts -", "Off the menu")):
+                    items += 1
+    claim = " ".join(k + " " + v for k, v in C.GUIDE_MANIFEST)
+    mo = re.search(r"(\d+)[- ]item menu bank", claim)
+    if mo and int(mo.group(1)) != items:
+        fail("guide promises a %s-item menu bank, the spreadsheet has %d items"
+             % (mo.group(1), items))
+    if not mo:
+        fail("GUIDE_MANIFEST should state the menu bank size as N-item, so it can be checked")
+    wb.close()
+    return items
+
+
+def check_page_promises():
+    """the copy on the pages has to be internally consistent"""
+    nums = [int(n) for n, _t, _b in C.P4["steps"]]
+    if nums != sorted(nums) or nums[0] != 1 or nums != list(range(1, len(nums) + 1)):
+        fail("page 04 fifteen-minute steps are numbered %s, they must count 1..%d"
+             % (nums, len(nums)))
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    col_w = 160.0                      # triage column, minus padding, in points
+    for title, _sub, note in C.P1["triage"]:
+        lines = []
+        cur = ""
+        for word in str(note).split():
+            trial = (cur + " " + word).strip()
+            if not cur or stringWidth(trial, "Helvetica-Oblique", 6.4) <= col_w:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = word
+        lines.append(cur)
+        if len(lines) > 2:
+            fail("triage note for %s needs %d lines, the box fits two: %r"
+                 % (title, len(lines), note))
+    freq = " ".join(a + " " + b for a, b in C.GUIDE_FREQUENCY)
+    for page in ("Page 01", "Page 02", "Page 03", "Page 04"):
+        if page not in freq:
+            fail("the how-often table never mentions %s" % page)
+    if "once" not in dict(C.GUIDE_FREQUENCY)["Page 03 - Energy Menu"].lower():
+        fail("page 03 must be described as build once, not reprinted daily")
+
+
 def main():
-    for size, folder in (("A4", "01-Pages-A4"), ("Letter", "02-Pages-US-Letter")):
+    for size, folder in (("A4", "02-Pages-A4"), ("Letter", "03-Pages-US-Letter")):
         for slug, _name, _fn in pages_specs():
             check_pdf(os.path.join(STAGE, folder, f"{slug}-{size}.pdf"), 1, size, min_fields=18)
         check_pdf(os.path.join(STAGE, folder, f"All-Four-Pages-{size}.pdf"), 4, size,
                   min_fields=100)
         check_overlap(os.path.join(STAGE, folder, f"All-Four-Pages-{size}.pdf"))
-        check_pdf(os.path.join(STAGE, "05-Example-Week", f"Example-Week-{size}.pdf"), 4, size,
+        check_pdf(os.path.join(STAGE, "04-Example-Week", f"Example-Week-{size}.pdf"), 4, size,
                   min_fields=100)
-        check_pdf(os.path.join(STAGE, "03-Setup-Guide",
-                               f"Start-Here-15-Minute-Guide-{size}.pdf"), (4, 5), size)
+        check_pdf(os.path.join(STAGE, "01-Setup-Guide",
+                               f"Start-Here-15-Minute-Guide-{size}.pdf"), (5, 6), size)
     check_tracker()
     lint_strings("source", collect_strings())
     check_branding()
+    check_example_fit()
+    check_manifest_matches_tree()
+    check_tracker_hygiene()
+    check_page_promises()
     lint_marketing()
     check_pdf_text()
 

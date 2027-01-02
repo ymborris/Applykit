@@ -27,7 +27,8 @@ not as a productivity system.
 ## 2. Positioning statement
 
 > For busy, overwhelmed adults who keep abandoning planners — including adults with
-> ADHD-shaped brains — **One Page Day** is a set of four undated printable pages that
+> adults with ADHD included in the audience, not as a claim — **One Page Day** is four undated
+> printable pages that
 > get the day out of your head and down to three things. Unlike app-based systems and
 > dated planners, it has nothing to configure, nothing to subscribe to, and no blank
 > box with a date next to it, so a missed week costs you nothing.

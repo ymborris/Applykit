@@ -125,13 +125,17 @@ def write_xlsx(path: str):
     for i, wd in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = wd
 
-    for r, row in enumerate(E.TRACKER_WEEK, start=2):
-        for i, v in enumerate(row, start=1):
-            cell = ws.cell(row=r, column=i, value=v)
-            cell.font = F(size=9, italic=True, color=grey)
+    # blank on purpose: rows 2-40 are ruled and empty, dropdowns run to row 400,
+    # and the worked week lives on its own sheet so nobody has to delete a
+    # stranger's life before they can use the file.
+    for r in range(2, 42):
+        for i in range(1, len(heads) + 1):
+            cell = ws.cell(row=r, column=i)
+            cell.border = Border(bottom=thin)
             cell.alignment = Alignment(vertical="center", wrap_text=False)
-    ws.cell(row=len(E.TRACKER_WEEK) + 3, column=1,
-            value="^ the rows above are the worked example. type over them, delete them, ignore them."
+    ws.cell(row=43, column=1,
+            value="Rows 2-41 are ruled and empty. The dropdowns run to row 400 - type over, "
+                  "delete, or add rows freely."
             ).font = F(size=8, italic=True, color="9AA0A2")
 
     dv_b = DataValidation(type="list", formula1='"%s"' % ",".join(BATTERY), allow_blank=True)
@@ -142,6 +146,25 @@ def write_xlsx(path: str):
         dv_b.add(f"{col}2:{col}400")
     for col in ("F", "H", "J", "M", "N", "O"):
         dv_y.add(f"{col}2:{col}400")
+
+    # ---- worked week, on its own sheet so the blank file stays blank
+    ws = wb.create_sheet("Example week")
+    ws.sheet_view.showGridLines = False
+    for i, h in enumerate(heads, start=1):
+        cell = ws.cell(row=1, column=i, value=h)
+        cell.font = F(bold=True, size=9, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor=teal)
+        cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
+    ws.row_dimensions[1].height = 30
+    for r, row in enumerate(E.TRACKER_WEEK, start=2):
+        for i, v in enumerate(row, start=1):
+            cell = ws.cell(row=r, column=i, value=v)
+            cell.font = F(size=9, italic=True, color=grey)
+            cell.alignment = Alignment(vertical="center", wrap_text=False)
+    ws.cell(row=len(E.TRACKER_WEEK) + 3, column=1,
+            value="One week, filled in by hand. Note the blank Wednesday and the duplicate: a "
+                  "missed day and a doubled day are both part of the record."
+            ).font = F(size=8, italic=True, color="9AA0A2")
 
     # ---- menu bank
     ws = wb.create_sheet("Menu bank")

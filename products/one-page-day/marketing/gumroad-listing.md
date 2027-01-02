@@ -37,7 +37,7 @@ One Page Day is four undated printable pages that fit together:
 **03 · Energy Menu** — the list people call a dopamine menu, sorted by what it costs you, so you can order something when the day will not start.
 **04 · Weekly Reset** — fifteen minutes, once a week, on whatever day you actually have fifteen minutes.
 
-Plus a one-line-a-day tracker (plain CSV), a filled-in example week, and a 15-minute setup guide that fits on four pages.
+Plus a one-line-a-day tracker (plain CSV), a filled-in example week, and a 15-minute setup guide.
 
 ---
 
@@ -58,8 +58,8 @@ Plus a one-line-a-day tracker (plain CSV), a filled-in example week, and a 15-mi
 - Four planner pages as fillable **and** printable PDFs, in **A4** and **US Letter** (8 files)
 - One combined PDF per paper size, so the whole set prints in a single job (2)
 - **The 15-minute setup guide** — what to print, the daily loop, what to do when you fall off, printer troubleshooting, the licence (2)
-- **Tracker** — blank CSV, and a spreadsheet copy with dropdowns plus a 55-item menu bank to steal from (2)
-- **Example week** — every page filled in for one real, deliberately incomplete week, plus that week as CSV (3)
+- **Tracker** — blank CSV, and a spreadsheet copy whose Tracker sheet is empty: dropdowns for low / some / good and yes, the worked week on its own sheet, and a 55-item menu bank to steal from (2)
+- **Example week** — every page filled in for one filled, deliberately incomplete example week, plus that week as CSV (3)
 - License.txt
 
 Print four sheets. That's the whole commitment.
@@ -106,9 +106,9 @@ Take four minutes: open the A4 (or Letter) folder, print one of each page, then
 fill the Brain Dump page with a five-minute timer on. Don't sort it. Pick three
 things onto the Today page and stop there.
 
-The Weekly Reset page is the last one you'll need, and the example week in folder
-05 shows what an ordinary, incomplete week looks like filled in — Wednesday has no
-tracker row on purpose.
+The Weekly Reset page is the last one you'll need, and the Example Week folder shows what an
+ordinary, incomplete week looks like filled in — Wednesday has no tracker row on purpose.
+The folders are numbered in the order to open them: the setup guide is 01.
 
 If a page annoys you, change it. That's allowed by the licence and it's the point.
 

@@ -30,13 +30,14 @@ P1 = dict(
         ("3", "Stop at the timer", "five minutes is the whole exercise"),
     ],
     timer="Set a 5 minute timer. Half a page full counts as finished.",
-    triage_label="TRIAGE - only after the page is full",
+    triage_label="TRIAGE - after the timer stops",
     triage=[
         ("TODAY", "maximum three", "move them onto page 02"),
-        ("THIS WEEK", "when it can actually happen", "move them onto page 04"),
+        ("THIS WEEK", "when it can actually happen",
+         "keep here until the Weekly Reset; only timed items go to the page 04 glance"),
         ("NOT NOW", "still written down", "it stays here so your head can let go"),
     ],
-    aside="boxes, arrows and scribbles all count",
+    aside="First time? Open the Start-Here guide first - boxes, arrows and scribbles all count",
     footer="Nothing on this page expires. What you did not move is parked, not dropped.",
 )
 
@@ -63,8 +64,8 @@ P3 = dict(
     index="03",
     title="THE ENERGY MENU",
     kicker=("What people call a dopamine menu, sorted by what it costs you rather than what it "
-            "fixes. Check your battery, then order from the row that matches it."),
-    match_label="MATCH THE ROW TO THE BATTERY",
+            "fixes. Check your battery, then pick from the section that matches it."),
+    match_label="MATCH THE SECTION TO THE BATTERY",
     match=[
         ("low", "Starters + Sides only, ten minutes max"),
         ("some", "one Main, or two Starters stacked"),
@@ -106,11 +107,11 @@ P4 = dict(
     timer="Set a 15 minute timer. When it beeps you are finished, even with empty boxes.",
     steps_label="THE FIFTEEN MINUTES",
     steps=[
-        ("3", "Clear one surface", "a desk, a counter, one browser window, the pile"),
-        ("4", "Dump the leftovers", "every unfinished scrap onto page 01"),
-        ("4", "Pick the three", "for next week, not for your whole life"),
-        ("3", "Set up day one", "bag packed, clothes out, one thing on the desk"),
-        ("1", "Close the book", "read the three back once, then stop"),
+        ("1", "Clear one surface", "a desk, a counter, one browser window, the pile"),
+        ("2", "Dump the leftovers", "every unfinished scrap onto page 01"),
+        ("3", "Pick the three", "for next week, not for your whole life"),
+        ("4", "Set up day one", "bag packed, clothes out, one thing on the desk"),
+        ("5", "Close the week", "read your three picks back once, then stop"),
     ],
     glance_label="NEXT WEEK AT A GLANCE",
     glance_hint="One line per day. Only what actually has a time attached.",
@@ -164,6 +165,9 @@ TRACKER_README = [
     "",
     "Format: plain UTF-8 CSV, comma separated, opens in Excel, Numbers, Google Sheets, LibreOffice,",
     "or a text editor. Nothing here is locked into a service. Copy it anywhere. Keep your own backup.",
+    "",
+    "The Tracker sheet is blank - nothing of mine for you to delete before you start. The worked",
+    "week sits on its own sheet (Example week) and the menu bank on a fourth (Menu bank).",
 ]
 
 # --------------------------------------------------------------------------
@@ -257,17 +261,18 @@ GUIDE_FAQ = [
     ("What makes this different from a free printable?",
      "It is the loop, not the boxes: the brain dump feeds three items, three items feed the day, "
      "the menu feeds the day when the day will not run, and the reset feeds the week. Four pages "
-     "designed against each other, tested on real chaotic weeks, with the guilt engineered out."),
+     "designed against each other, and built so that a skipped day costs you nothing."),
     ("Can I resell or share it?",
-     "You can share it with anyone for free, as long as you send them the original files and never "
-     "charge for them. Full licence terms are at the back of this guide."),
+     "You can gift it, one person at a time: send them the original files, charge nothing, and keep "
+     "it private. No resale, no bundles, no posting the files where anyone can download them. Full "
+     "licence terms are at the back of this guide. The licence below is the authority; this answer "
+     "is the short version of it."),
     ("My handwriting is illegible.",
      "Then use the on-screen fields, or write single words, or use the tracker instead of the "
      "pages. None of these is the wrong way to use it."),
     ("Is this ADHD advice?",
-     "No. It is a planning tool that was designed by someone with an ADHD-shaped brain, for busy "
-     "and overwhelmed adults, including people with ADHD. It is not medical or psychological "
-     "advice, and it does not diagnose, treat, or cure anything."),
+     "No. It is a planning tool built for busy and overwhelmed adults, including people with ADHD. "
+     "It is not medical or psychological advice, and it does not diagnose, treat, or cure anything."),
 ]
 
 GUIDE_DISCLAIMER = (
@@ -284,11 +289,12 @@ GUIDE_LICENSE = [
     "",
     "You may: print unlimited copies for your own use; fill the pages on screen; keep the files on",
     "any device you own; adapt the pages for your own brain (add a box, delete a box, change the",
-    "words); send the original files to a friend, for free, as a gift.",
+    "words); send the original files to one person at a time, for free, as a private gift.",
     "",
-    "You may not: resell, rent, or give away these files as your own product; include them in a",
-    "bundle, course, template shop, or membership; remove the branding or this licence from the",
-    "pages; reproduce the pages inside another commercial product without written permission.",
+    "You may not: resell, rent, or give these files away as your own product; post them anywhere",
+    "the public can download them (a drive, a group, a template site, a freebie giveaway); include",
+    "them in a bundle, course, template shop, or membership; remove the branding or this licence",
+    "from the pages; reproduce the pages inside another commercial product without permission.",
     "",
     "Make a working copy for your own use and the licence stays with the original.",
     SUPPORT_LINE,
@@ -296,8 +302,8 @@ GUIDE_LICENSE = [
 
 GUIDE_CREDITS = (
     f"One Page Day v{VERSION} - four undated pages, one tracker, one example week, and this "
-    "guide. A4 and US Letter, fillable and print-ready, in open formats. Built by a person who "
-    "kept abandoning complicated planners."
+    "guide. A4 and US Letter, fillable and print-ready, in open formats. Built for people who "
+    "keep abandoning complicated planners."
 )
 
 # --------------------------------------------------------------------------
@@ -310,13 +316,17 @@ GUIDE_MINI = (
 )
 
 GUIDE_MANIFEST = [
-    ("01-Pages-A4", "The four planner pages, A4. Fillable on screen, printable by hand, plus one "
-     "file with all four for a single print job."),
-    ("02-Pages-US-Letter", "The same four pages sized for US Letter paper."),
-    ("03-Setup-Guide", "This guide, in both paper sizes."),
-    ("04-Tracker", "Blank tracker as CSV, and as a spreadsheet with dropdowns plus a menu bank of "
-     "about sixty things to put on page 03."),
-    ("05-Example-Week", "Every page filled in for one real, incomplete week, plus that week as CSV."),
+    ("01-Setup-Guide", "This guide, A4 and US Letter. Open it first: it is fifteen minutes and it "
+     "is the only file that tells you which page to use, and when."),
+    ("02-Pages-A4", "The four planner pages, A4: brain dump, today, energy menu, weekly reset. Each "
+     "fillsable on screen and printable, plus All-Four-Pages-A4.pdf for one print job."),
+    ("03-Pages-US-Letter", "The same four planner pages on US Letter, same names, plus "
+     "All-Four-Pages-Letter.pdf."),
+    ("04-Example-Week", "Every page filled in for one filled, deliberately incomplete example week "
+     "(one blank day, one duplicate day on purpose), plus that week as a CSV."),
+    ("05-Tracker", "Optional. One-Page-Day-Tracker.csv and .xlsx - a blank one-row-per-day sheet "
+     "with dropdowns for low / some / good and yes, a worked week on its own sheet, and a 55-item "
+     "menu bank to copy page 03 from."),
     ("License.txt", "What you may and may not do with these files. Short."),
 ]
 
@@ -325,8 +335,26 @@ GUIDE_MODES = [
      "Page 02 every morning. Three boxes, nothing else. This is the version that survives a bad "
      "month, and it is not a worse version of the product."),
     ("The full loop",
-     "Page 01 to empty the head, page 02 to pick three, page 03 for the hours where nothing will "
-     "start, page 04 once a week. This is the version for when life has a shape to it."),
+     "Page 01 to empty the head, then the triage boxes to pick what is real, then page 02 for the "
+     "three. Page 03 sits out by the door for the hours where nothing will start, page 04 once a "
+     "week. An evening page 01 is a top-up, not a second ritual: three lines is enough."),
+]
+
+GUIDE_FREQUENCY = [
+    ("Page 01 - Brain Dump",
+     "When the head is loud, not on a schedule. Most people use it once, and again in the evening "
+     "only as a top-up. Five minutes with a timer."),
+    ("Page 02 - Today",
+     "Every morning it gets used. One page a day, printed or filled on screen. Miss a day and the "
+     "page does not care."),
+    ("Page 03 - Energy Menu",
+     "Build it once, then keep it. Do not reprint it every day: tick the same sheet all week, keep "
+     "it on the fridge, and rewrite it only when the list stops sounding like you."),
+    ("Page 04 - Weekly Reset",
+     "Once a week, fifteen minutes, whichever day actually works. Sunday evening is not a rule."),
+    ("The tracker",
+     "Optional, one row on the days you used the pages. Blank days stay blank. Look at it once a "
+     "week at most, never daily."),
 ]
 
 GUIDE_TROUBLE = [

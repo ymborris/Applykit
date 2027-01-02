@@ -3,11 +3,12 @@
     PYTHONPATH=../../.pylibs python3 build.py            (from products/one-page-day/build)
 
 Outputs into ../dist/OnePageDay-v<version>/:
-  01-Pages-A4/         four fillable + printable planner pages, plus one combined sheet
-  02-Pages-US-Letter/  the same four pages for US Letter
-  03-Setup-Guide/      the 15 minute guide, both paper sizes
-  04-Tracker/          blank CSV + XLSX with dropdowns and the menu bank
-  05-Example-Week/     the four pages pre-filled, both sizes, plus example CSV
+  01-Setup-Guide/      the 15 minute guide, both paper sizes - numbered first because
+                       it is the first file a buyer should open
+  02-Pages-A4/         four fillable + printable planner pages, plus one combined sheet
+  03-Pages-US-Letter/  the same four pages for US Letter
+  04-Example-Week/     the four pages pre-filled, both sizes, plus example CSV
+  05-Tracker/          blank CSV + XLSX (dropdowns, worked week, menu bank), optional
   License.txt
 and a single zip ready to upload to Gumroad.
 """
@@ -29,14 +30,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.abspath(os.path.join(HERE, "..", "dist"))
 STAGE = os.path.join(DIST, f"OnePageDay-v{C.VERSION}")
 SIZE_CODES = ["A4", "Letter"]
-SIZE_DIR = {"A4": "01-Pages-A4", "Letter": "02-Pages-US-Letter"}
+SIZE_DIR = {"A4": "02-Pages-A4", "Letter": "03-Pages-US-Letter"}
 
 
 def reset_stage():
     if os.path.isdir(STAGE):
         shutil.rmtree(STAGE)
-    for sub in ("01-Pages-A4", "02-Pages-US-Letter", "03-Setup-Guide", "04-Tracker",
-                "05-Example-Week"):
+    for sub in ("02-Pages-A4", "03-Pages-US-Letter", "01-Setup-Guide", "05-Tracker",
+                "04-Example-Week"):
         os.makedirs(os.path.join(STAGE, sub), exist_ok=True)
 
 
@@ -80,17 +81,17 @@ def main():
                                fillable=True))
         # example week: same four pages, pre-filled
         made.append(render_example(
-            os.path.join(STAGE, "05-Example-Week", f"Example-Week-{size}.pdf"), size))
+            os.path.join(STAGE, "04-Example-Week", f"Example-Week-{size}.pdf"), size))
 
     # guide, both sizes
     for size in SIZE_CODES:
-        made.append(guide_mod.build(os.path.join(STAGE, "03-Setup-Guide",
+        made.append(guide_mod.build(os.path.join(STAGE, "01-Setup-Guide",
                                                  f"Start-Here-15-Minute-Guide-{size}.pdf"), size))
 
     # tracker + example data
-    made.append(tracker_mod.write_csv(os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.csv")))
-    made.append(tracker_mod.write_xlsx(os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.xlsx")))
-    made.append(tracker_mod.write_sample_csv(os.path.join(STAGE, "05-Example-Week",
+    made.append(tracker_mod.write_csv(os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.csv")))
+    made.append(tracker_mod.write_xlsx(os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.xlsx")))
+    made.append(tracker_mod.write_sample_csv(os.path.join(STAGE, "04-Example-Week",
                                                           "Example-Week-Tracker.csv")))
 
     with open(os.path.join(STAGE, "License.txt"), "w", encoding="utf-8") as fh:

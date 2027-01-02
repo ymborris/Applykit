@@ -57,6 +57,12 @@ def head_rule(w, text_, s):
     return tbl
 
 
+def cadence(body):
+    """'Every morning it gets used. Rest of the sentence...' -> bold cadence + detail"""
+    head, sep, rest = body.partition(". ")
+    return ("<b>%s.</b>  %s" % (head, rest)) if sep else body
+
+
 def kv_rows(items, w, s, chip_w=14.0):
     """[chip] label + body rows, used for the minute plan and the daily loop"""
     rows = []
@@ -234,7 +240,7 @@ def build(path: str, page: str):
     st.append(head_rule(W, "the clock", s))
     st.append(Spacer(1, m(2)))
     st.append(kv_rows([(t, f"<b>{ttl}</b>  {body}") for t, ttl, body in C.GUIDE_MINUTES], W, s))
-    st.append(Spacer(1, m(8)))
+
     st.append(head_rule(W, "printing", s))
     st.append(Spacer(1, m(2)))
     for b in C.GUIDE_PRINT:
@@ -261,15 +267,21 @@ def build(path: str, page: str):
     st.append(head_rule(W, "two ways to run it", s))
     st.append(Spacer(1, m(1)))
     st.append(qa_rows([(q, b) for q, b in C.GUIDE_MODES], W, s))
+
+    # which page, how often - sits with the running-it section, kept whole
+    st.append(Spacer(1, m(8)))
+    st.append(KeepTogether([
+        head_rule(W, "how often each page gets used", s),
+        kv_rows([(a, cadence(b)) for a, b in C.GUIDE_FREQUENCY], W, s, 34),
+    ]))
     st.append(Spacer(1, m(8)))
     st.append(head_rule(W, "when you fall off (you will, and it is in the design)", s))
     st.append(Spacer(1, m(2)))
     st.append(qa_rows(C.GUIDE_FALLING, W, s))
     st.append(Spacer(1, m(8)))
-    st.append(head_rule(W, "filling it in on screen", s))
-    st.append(Spacer(1, m(2)))
-    for b in C.GUIDE_ON_SCREEN:
-        st.append(Paragraph("•  " + b, s["small"]))
+    # heading never gets left alone at the foot of a page
+    st.append(KeepTogether([head_rule(W, "filling it in on screen", s), Spacer(1, m(2))]
+                           + [Paragraph("•  " + b, s["small"]) for b in C.GUIDE_ON_SCREEN]))
     st.append(PageBreak())
 
     # ---------------- page 4

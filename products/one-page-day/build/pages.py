@@ -75,6 +75,23 @@ def rows(c, x, y_top, w, h, keys, *, ns, answers, fillable, tick=False, checks=(
     return y_top - rh * n
 
 
+def _wrap(txt, width, font, size, max_lines=2):
+    """Split a caption so it cannot run past the box it belongs to."""
+    lines, cur = [], ""
+    for wd in str(txt).split():
+        trial = (cur + " " + wd).strip()
+        if not cur or tw(trial, font, size) <= width:
+            cur = trial
+        elif len(lines) < max_lines - 1:
+            lines.append(cur)
+            cur = wd
+        else:
+            while cur and tw(cur + " ...", font, size) > width:
+                cur = cur[:-1].rstrip()
+            return lines + [cur + " ..."]
+    return lines + [cur]
+
+
 # ------------------------------------------------------------- 01 BRAIN DUMP
 def brain_dump(c, G, ns="p1", fillable=True, answers=None, checks=None):
     answers = answers or {}
@@ -149,7 +166,11 @@ def brain_dump(c, G, ns="p1", fillable=True, answers=None, checks=None):
                       value=answers.get(key, ""), font_size=9.0, dash_below=True)
             else:
                 rule(c, sx + m(2.8), ry + m(1.0), cwid - m(5.6))
-        text(c, sx + m(2.8), inner_bot - m(4.6), note, ITAL, 6.4, FAINT)
+        note_lines = _wrap(note, cwid - m(5.6), ITAL, 6.4, 2)
+        # y grows upward here, so the first wrapped line starts above the last one
+        note_top = inner_bot - m(4.6) + (len(note_lines) - 1) * m(3.0)
+        for i, ln in enumerate(note_lines):
+            text(c, sx + m(2.8), note_top - i * m(3.0), ln, ITAL, 6.4, FAINT)
 
     footer(c, G, C.P1["footer"])
 
@@ -298,10 +319,10 @@ def energy_menu(c, G, ns="p3", fillable=True, answers=None, checks=None):
         yy = paragraph(c, sx, st - m(5.6), s["ideas"], colw, ITAL, 6.5, m(3.0), FAINT,
                        max_lines=1)
         line(c, sx, yy - m(0.6), colw, color=HAIR, width=0.6)
-        top_r = yy - m(2.4)
+        top_r = yy - m(1.0)
         keys = [f"menu.{s['key']}.{r}" for r in range(s["rows"])]
         rows(c, sx, top_r, colw, top_r - sb, keys, ns=ns, answers=answers, fillable=fillable,
-             tick=True, checks=checks, font_size=9.8)
+             tick=True, checks=checks, font_size=9.8, max_rh=m(14.6))
 
     # --- staples + off the menu
     h, top = blocks[2]

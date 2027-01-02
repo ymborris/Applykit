@@ -43,22 +43,22 @@ import examples as E         # noqa: E402
 # (label, bundle-relative pdf path) in the order a reviewer should read them
 BOOK = {
     "A4": [
-        ("01-brain-dump", "01-Pages-A4/01-brain-dump-A4.pdf"),
-        ("02-today", "01-Pages-A4/02-today-A4.pdf"),
-        ("03-energy-menu", "01-Pages-A4/03-energy-menu-A4.pdf"),
-        ("04-weekly-reset", "01-Pages-A4/04-weekly-reset-A4.pdf"),
-        ("05-all-four-pages", "01-Pages-A4/All-Four-Pages-A4.pdf"),
-        ("06-example-week", "05-Example-Week/Example-Week-A4.pdf"),
-        ("07-setup-guide", "03-Setup-Guide/Start-Here-15-Minute-Guide-A4.pdf"),
+        ("01-brain-dump", "02-Pages-A4/01-brain-dump-A4.pdf"),
+        ("02-today", "02-Pages-A4/02-today-A4.pdf"),
+        ("03-energy-menu", "02-Pages-A4/03-energy-menu-A4.pdf"),
+        ("04-weekly-reset", "02-Pages-A4/04-weekly-reset-A4.pdf"),
+        ("05-all-four-pages", "02-Pages-A4/All-Four-Pages-A4.pdf"),
+        ("06-example-week", "04-Example-Week/Example-Week-A4.pdf"),
+        ("07-setup-guide", "01-Setup-Guide/Start-Here-15-Minute-Guide-A4.pdf"),
     ],
     "Letter": [
-        ("01-brain-dump", "02-Pages-US-Letter/01-brain-dump-Letter.pdf"),
-        ("02-today", "02-Pages-US-Letter/02-today-Letter.pdf"),
-        ("03-energy-menu", "02-Pages-US-Letter/03-energy-menu-Letter.pdf"),
-        ("04-weekly-reset", "02-Pages-US-Letter/04-weekly-reset-Letter.pdf"),
-        ("05-all-four-pages", "02-Pages-US-Letter/All-Four-Pages-Letter.pdf"),
-        ("06-example-week", "05-Example-Week/Example-Week-Letter.pdf"),
-        ("07-setup-guide", "03-Setup-Guide/Start-Here-15-Minute-Guide-Letter.pdf"),
+        ("01-brain-dump", "03-Pages-US-Letter/01-brain-dump-Letter.pdf"),
+        ("02-today", "03-Pages-US-Letter/02-today-Letter.pdf"),
+        ("03-energy-menu", "03-Pages-US-Letter/03-energy-menu-Letter.pdf"),
+        ("04-weekly-reset", "03-Pages-US-Letter/04-weekly-reset-Letter.pdf"),
+        ("05-all-four-pages", "03-Pages-US-Letter/All-Four-Pages-Letter.pdf"),
+        ("06-example-week", "04-Example-Week/Example-Week-Letter.pdf"),
+        ("07-setup-guide", "01-Setup-Guide/Start-Here-15-Minute-Guide-Letter.pdf"),
     ],
 }
 
@@ -151,7 +151,7 @@ def dump_fields(out):
 def dump_example(out):
     lines = [BAR, "EXAMPLE WEEK - the week that ships filled in", BAR]
     lines.append("\nThe four planner pages, filled. Printed text as it renders:")
-    for i, t in enumerate(page_text("05-Example-Week/Example-Week-A4.pdf"), 1):
+    for i, t in enumerate(page_text("04-Example-Week/Example-Week-A4.pdf"), 1):
         lines.append("\n" + RULE)
         lines.append("EXAMPLE PAGE %d" % i)
         lines.append(RULE)
@@ -190,7 +190,7 @@ def dump_tracker(out):
     lines.append(RULE)
     for ln in "\n".join(C.TRACKER_README).splitlines():
         lines.append("  " + ln)
-    xp = os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.xlsx")
+    xp = os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.xlsx")
     wb = openpyxl.load_workbook(xp)
     lines.append("\n" + RULE)
     lines.append("XLSX sheets: %s" % ", ".join(wb.sheetnames))
@@ -203,7 +203,7 @@ def dump_tracker(out):
                 continue
             lines.append("  " + " | ".join(cells).rstrip(" |"))
     wb.close()
-    with open(os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.csv"), encoding="utf-8-sig") as fh:
+    with open(os.path.join(STAGE, "05-Tracker", "One-Page-Day-Tracker.csv"), encoding="utf-8-sig") as fh:
         csv_txt = fh.read()
     lines.append("\n" + RULE)
     lines.append("Blank tracker CSV, exactly as it ships (%d lines)" % len(csv_txt.splitlines()))
@@ -221,13 +221,13 @@ def main():
             f.unlink()
 
     n, listing = render_pngs(out)
-    dump_guide(out, "A4", "03-Setup-Guide/Start-Here-15-Minute-Guide-A4.pdf")
-    dump_guide(out, "Letter", "03-Setup-Guide/Start-Here-15-Minute-Guide-Letter.pdf")
+    dump_guide(out, "A4", "01-Setup-Guide/Start-Here-15-Minute-Guide-A4.pdf")
+    dump_guide(out, "Letter", "01-Setup-Guide/Start-Here-15-Minute-Guide-Letter.pdf")
     dump_planner(out)
     fields = dump_fields(out)
     dump_example(out)
     dump_tracker(out)
-    for f in ("04-Tracker/One-Page-Day-Tracker.csv", "05-Example-Week/Example-Week-Tracker.csv"):
+    for f in ("05-Tracker/One-Page-Day-Tracker.csv", "04-Example-Week/Example-Week-Tracker.csv"):
         shutil_copy(os.path.join(STAGE, f), os.path.join(out, "csv", os.path.basename(f)))
 
     zp = os.path.join(ROOT, "..", "..", "deliverables",
