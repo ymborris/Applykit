@@ -24,7 +24,7 @@ build/            how the files are made (Python, reportlab + PyMuPDF + Pillow)
   build.sh          one command: build + verify (--shots also refreshes images)
   fonts/            Liberation Sans (SIL/OFL-style licence, see LICENSE-Liberation.txt)
 dist/             the shippable bundle (generated, gitignored)
-release/          OnePageDay-v1.0.zip - the exact file to upload to Gumroad (tracked)
+release/          OnePageDay-v1.0.zip - the exact file to upload to Gumroad (NOT in git)
 preview/          PNG renders of every page (generated, gitignored)
 marketing/
   gumroad-listing.md          paste-ready listing, price, FAQ, launch checklist
@@ -39,7 +39,12 @@ cd products/one-page-day/build
 ./build.sh --shots          # installs deps into ../../../.pylibs on first run
 ```
 
-Then upload `release/OnePageDay-v1.0.zip` (a copy of `dist/OnePageDay-v1.0.zip`)
+Then upload `release/OnePageDay-v1.0.zip` (a copy of `dist/OnePageDay-v1.0.zip`).
+
+**`release/` is gitignored on purpose.** This repository is public, so the planner
+bundle is never committed - anything in `release/` or `dist/` is a local build output.
+If you need the artefact on another machine, rebuild it with the command above or copy
+the zip over directly; do not "helpfully" commit it.
 and the images in `marketing/img/`.
 
 `verify.py` is the gate. It checks page sizes against both paper codes, that every

@@ -17,7 +17,7 @@ Version 1.0 · prepared 2026-01-02 · every claim below is matched by a file in 
 | Category | Business & Money → Productivity (fallback: Self-improvement) |
 | Cover | `marketing/img/00-thumb-600.png` |
 | Preview images (in order) | `01-the-four-pages.png` → `02-example-week.png` → `04-setup-guide.png` → `03-tracker.png` → `05-whats-not-in-it.png` |
-| Files | `release/OnePageDay-v1.0.zip` (a copy of `dist/…zip`, kept in the repo) |
+| Files | `release/OnePageDay-v1.0.zip`, built locally - the repo is public, so the bundle itself is never committed |
 | Support address | `support@ymlux.shop` — the only contact printed anywhere; no product website exists |
 | Custom thank-you note | see below |
 | Ratings | on |

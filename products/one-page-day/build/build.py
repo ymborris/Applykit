@@ -121,8 +121,9 @@ def render_example(path, size):
 def make_zip():
     """one archive, ready to attach to the Gumroad product.
 
-    A copy lands in ../release/ because that folder is tracked: it is the artefact
-    that actually gets uploaded, and it should survive a wiped build directory.
+    A copy lands in ../release/, the artefact that actually gets uploaded and that
+    survives a wiped build directory. ../release/ is gitignored: the repository is
+    public, so the paid files are never published from it.
     """
     archive = shutil.make_archive(STAGE, "zip", root_dir=DIST, base_dir=os.path.basename(STAGE))
     release = os.path.abspath(os.path.join(HERE, "..", "release"))

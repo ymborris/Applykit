@@ -20,4 +20,7 @@ test-results/
 products/one-page-day/dist/
 # One Page Day product previews (generated from dist/)
 products/one-page-day/preview/
-# store images are deliverables and stay tracked, see products/one-page-day/marketing/
+# the sellable bundle and its unpacked form are NOT published: this repo is public,
+# so committing the paid PDFs would hand them away for free. Build them locally.
+products/one-page-day/release/
+# store images are marketing, they get published on Gumroad anyway
