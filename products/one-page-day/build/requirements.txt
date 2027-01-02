@@ -1,0 +1,8 @@
+# Python build toolchain for the One Page Day print product.
+# These are NOT app dependencies - they only run the PDF/spreadsheet build.
+#   python3 -m pip install --target ../../.pylibs -r requirements.txt
+reportlab==5.2.0        # page layout, AcroForm fields, the setup guide
+pypdf==7.4.2            # form-field inspection
+PyMuPDF==2.3            # renders the built PDFs to PNG for review + store images
+openpyxl==3.1.5         # tracker .xlsx with dropdowns and the menu bank
+pillow==13.0.0          # storefront artwork composition

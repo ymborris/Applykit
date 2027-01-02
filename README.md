@@ -60,3 +60,13 @@ See [`docs/NETLIFY_ENV.md`](docs/NETLIFY_ENV.md) for the complete ready-to-paste
 ## Supabase
 
 See [`supabase/README.md`](supabase/README.md) for the organization/quota amendment, applied migrations, payment schema, auth redirect settings, and owner bootstrap procedure. Do not run ApplyKit migrations against MarketLift or any other project..
+
+## One Page Day (Gumroad product, same repo, no app code)
+
+[`products/one-page-day/`](products/one-page-day/) holds the **One Page Day** printable planner
+bundle - an independent digital product, not part of the ApplyKit app. It is built by a
+self-contained Python toolchain (`products/one-page-day/build/build.sh`) that renders the
+A4/US Letter fillable PDFs, the CSV/XLSX tracker, the example week and the setup guide, then
+`verify.py` checks page geometry, form fields, data shapes and the no-medical-claims /
+no-guilt copy policy before anything is uploaded. See
+[`products/one-page-day/README.md`](products/one-page-day/README.md).

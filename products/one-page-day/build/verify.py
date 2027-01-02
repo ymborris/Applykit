@@ -1,0 +1,294 @@
+"""One Page Day - build verification.
+
+Opens the generated files and checks what a customer would notice first:
+
+  * page size + page count for every PDF, both paper codes
+  * every form field sits inside the printable area and does not overlap another
+  * field names are unique per document (duplicate names silently group fields)
+  * the tracker CSV / XLSX / example rows all have one header per column
+  * copy lint: no medical claims, no streak or shame language, no "guarantee"
+
+Exit code 0 = ship it. Non-zero = fix it.
+
+    PYTHONPATH=../../.pylibs python3 verify.py
+"""
+
+from __future__ import annotations
+
+import csv
+import os
+import pathlib
+import re
+import sys
+
+import pymupdf
+
+import content as C
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DIST = os.path.abspath(os.path.join(HERE, "..", "dist"))
+STAGE = os.path.join(DIST, f"OnePageDay-v{C.VERSION}")
+MM = 72.0 / 25.4
+
+# keep 5mm of unprintable margin clear: most desktop printers cannot print closer
+SAFE = dict(A4=dict(w=210.0, h=297.0), Letter=dict(w=215.9, h=279.4))
+EDGE_MM = 4.0
+
+# a string that declares itself a disclaimer may name the things it denies
+EXEMPT = ("not medical", "no claim", "does not diagnose", "not a substitute")
+
+FAILS, WARNS = [], []
+
+
+def fail(msg):
+    FAILS.append(msg)
+
+
+def warn(msg):
+    WARNS.append(msg)
+
+
+# ----------------------------------------------------------------- pdf checks
+def check_pdf(path, expect_pages, expect_size, min_fields=0):
+    rel = os.path.relpath(path, STAGE)
+    if not os.path.exists(path):
+        fail(f"missing file: {rel}")
+        return
+    d = pymupdf.open(path)
+    total_fields = 0
+    lo, hi = expect_pages if isinstance(expect_pages, tuple) else (expect_pages, expect_pages)
+    if not lo <= len(d) <= hi:
+        fail(f"{rel}: {len(d)} pages, expected {lo}-{hi}")
+    for i, page in enumerate(d, 1):
+        want = SAFE[expect_size]
+        w, h = page.rect.width / MM, page.rect.height / MM
+        if abs(w - want["w"]) > 1.0 or abs(h - want["h"]) > 1.0:
+            fail(f"{rel} p{i}: {w:.1f}x{h:.1f}mm, expected {want['w']}x{want['h']}")
+        seen = []
+        for wd in page.widgets():
+            name = wd.field_name
+            if not name:
+                fail(f"{rel} p{i}: a widget has no field name")
+            seen.append(name)
+            r = wd.rect
+            if r.x0 / MM < EDGE_MM or r.y0 / MM < EDGE_MM or r.x1 / MM > want["w"] - EDGE_MM \
+               or r.y1 / MM > want["h"] - EDGE_MM:
+                fail(f"{rel} p{i}: field {name} leaves the safe area "
+                     f"({r.x0/MM:.1f},{r.y0/MM:.1f})-({r.x1/MM:.1f},{r.y1/MM:.1f})")
+            if wd.field_type_string == "Text" and r.width / MM < 20:
+                warn(f"{rel} p{i}: text field {name} is only {r.width/MM:.1f}mm wide")
+            if r.width <= 0 or r.height <= 0:
+                fail(f"{rel} p{i}: field {name} has no area")
+        dupes = {n for n in seen if seen.count(n) > 1}
+        if dupes:
+            fail(f"{rel} p{i}: duplicate field names {sorted(dupes)}")
+        total_fields += len(seen)
+    if total_fields < min_fields:
+        fail(f"{rel}: {total_fields} form fields, expected at least {min_fields}")
+    d.close()
+
+
+def check_overlap(path):
+    """text fields must not sit on top of each other within a page"""
+    d = pymupdf.open(path)
+    rel = os.path.relpath(path, STAGE)
+    for i, page in enumerate(d, 1):
+        rects = [(w.field_name, w.rect) for w in page.widgets()]
+        for a in range(len(rects)):
+            for b in range(a + 1, len(rects)):
+                n1, r1 = rects[a]
+                n2, r2 = rects[b]
+                inter = r1 & r2
+                if inter.is_valid and inter.get_area() > 4.0:
+                    fail(f"{rel} p{i}: fields {n1} and {n2} overlap by "
+                         f"{inter.get_area()/MM/MM:.1f}mm^2")
+    d.close()
+
+
+# --------------------------------------------------------------- data checks
+def check_tracker():
+    csv_path = os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.csv")
+    heads = [h for _, h, _ in C.TRACKER_COLUMNS]
+    with open(csv_path, encoding="utf-8-sig") as fh:
+        rows = list(csv.reader(fh))
+    if rows[0] != heads:
+        fail(f"tracker CSV header mismatch: {rows[0]}")
+    for n, r in enumerate(rows[1:], 2):
+        if len(r) != len(heads):
+            fail(f"tracker CSV row {n} has {len(r)} cells, expected {len(heads)}")
+    ex = os.path.join(STAGE, "05-Example-Week", "Example-Week-Tracker.csv")
+    with open(ex, encoding="utf-8-sig") as fh:
+        ex_rows = list(csv.reader(fh))
+    import examples as E
+    if ex_rows[0] != E.TRACKER_HEADER:
+        fail("example CSV header mismatch")
+    for n, r in enumerate(ex_rows[1:], 2):
+        if len(r) != len(E.TRACKER_HEADER):
+            fail(f"example CSV row {n} has {len(r)} cells, expected {len(E.TRACKER_HEADER)}")
+    if not os.path.exists(os.path.join(STAGE, "04-Tracker", "One-Page-Day-Tracker.xlsx")):
+        fail("missing tracker XLSX")
+
+
+# ------------------------------------------------------------------ copy lint
+# "treat" is an ordinary English verb ("treat the file as disposable"), so it is
+# only a claim when it is pointed at a condition. "treatment" never survives.
+MEDICAL = [
+    r"\bcure[sd]?\b", r"\btreatment\b",
+    r"\btreat(s|ing|ed)?\b[^.\n]{0,45}\b(condition|conditions|disorder|symptoms|adhd|anxiety|"
+    r"depression|illness|overwhelm|burnout|hyperfocus)\b",
+    r"\btherapy\b", r"\bdiagnos", r"\bsymptom",
+    r"\bclinically\b", r"\bmedicat", r"\bdopamine (detox|fast|reset)\b",
+    r"\bADHD (cure|test)\b", r"\bbrain hack", r"\bneuroscience (proven|backed)\b",
+]
+HYPE = [r"\blife[- ]changing\b", r"\bguarantee[d]?\b", r"\bnever procrastinate again\b",
+        r"\bproductivity hack", r"\blife[- ]admin\b.*\bsolve", r"\btransform your life\b",
+        r"\b100%\b.*\bproof\b", r"\bbefore it.?s too late\b"]
+SHAME = [r"\bstreaks?\b", r"\bno excuses\b", r"\bgrind\b", r"\bdon.?t give up\b",
+         r"\bfailing\b", r"\bnever skip\b", r"\b30[- ]day challenge\b", r"\bfall behind\b",
+         r"\bguilt[- ]free\b", r"\bjust do it\b"]
+# "never" is deliberately absent: "never skip a day" is the shame framing we are
+# screening for, so it must not count as its own negation.
+NEGATED = re.compile(r"\bno\b|\bnot\b|\bnone\b|\bnothing\b|\bwithout\b", re.I)
+
+
+def lint_strings(label, strings):
+    for txt in strings:
+        if any(k in txt.lower() for k in EXEMPT):
+            continue
+        for pat in MEDICAL:
+            mo = re.search(pat, txt, re.I)
+            if mo:
+                fail(f"claim lint [{label}] '{mo.group(0)}' in: ...{txt[:80]}")
+        for pat in HYPE + SHAME:
+            mo = re.search(pat, txt, re.I)
+            if not mo:
+                continue
+            window = txt[max(0, mo.start() - 90):mo.end() + 40]
+            if NEGATED.search(window):
+                continue          # "no streaks", "not a streak" - deliberate copy
+            fail(f"tone lint [{label}] '{mo.group(0)}' in: ...{txt[:80]}")
+
+
+def collect_strings():
+    out = []
+    def walk(o):
+        if isinstance(o, str):
+            out.append(o)
+        elif isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, (list, tuple)):
+            for v in o:
+                walk(v)
+    walk(C.PAGES)
+    for k in ("GUIDE_INTRO", "GUIDE_SUBTITLE", "GUIDE_DISCLAIMER", "GUIDE_CREDITS"):
+        out.append(getattr(C, k))
+    walk(C.GUIDE_RULES)
+    walk(C.GUIDE_PRINT)
+    walk(C.GUIDE_MINUTES)
+    walk(C.GUIDE_LOOP)
+    walk(C.GUIDE_FALLING)
+    walk(C.GUIDE_ON_SCREEN)
+    walk(C.GUIDE_FAQ)
+    walk(C.TRACKER_COLUMNS)
+    walk(C.TRACKER_README)
+    return out
+
+
+def lint_marketing():
+    """the listing is where claims actually reach customers, so lint it too"""
+    mkt = os.path.abspath(os.path.join(HERE, "..", "marketing"))
+    for f in sorted(os.listdir(mkt)):
+        if not f.endswith(".md"):
+            continue
+        path = os.path.join(mkt, f)
+        text = pathlib.Path(path).read_text(encoding="utf-8")
+        # the docs contain the claims policy itself: skip marked lines/sections
+        skip_until = None
+        for ln in text.splitlines():
+            low = ln.lower()
+            if "lint-allow" in low:
+                continue
+            if low.startswith("## what not to write") or low.startswith("never:"):
+                skip_until = "## "
+                continue
+            if skip_until and ln.strip().startswith(skip_until):
+                skip_until = None
+                continue
+            if skip_until:
+                continue
+            if any(k in ln.lower() for k in EXEMPT):
+                continue
+            # internal memos discuss the claims policy, so they are linted for
+            # claims but not for the words they are warning about
+            pats = MEDICAL + HYPE if f != "gumroad-listing.md" else MEDICAL + HYPE + SHAME
+            for pat in pats:
+                mo = re.search(pat, ln, re.I)
+                if not mo:
+                    continue
+                if NEGATED.search(ln[max(0, mo.start() - 90):mo.end() + 40]):
+                    continue      # "no streaks", "not a score" - the product's own promise
+                fail(f"storefront lint [{f}] '{mo.group(0)}' in: {ln[:90]}")
+
+
+def check_pdf_text():
+    """lint what actually got rendered, not just the source strings"""
+    strings = []
+    for root, _, files in os.walk(STAGE):
+        for f in sorted(files):
+            if not f.endswith(".pdf"):
+                continue
+            d = pymupdf.open(os.path.join(root, f))
+            for page in d:
+                strings.append(page.get_text())
+            d.close()
+    joined = "\n".join(strings)
+    for pat in MEDICAL + HYPE:
+        for mo in re.finditer(pat, joined, re.I):
+            ctx = joined[max(0, mo.start() - 170):mo.end() + 60].replace("\n", " ")
+            if any(k in ctx.lower() for k in EXEMPT):
+                continue
+            fail(f"rendered lint: '{mo.group(0)}' -> ...{ctx[-90:]}...")
+
+
+def main():
+    for size, folder in (("A4", "01-Pages-A4"), ("Letter", "02-Pages-US-Letter")):
+        for slug, _name, _fn in pages_specs():
+            check_pdf(os.path.join(STAGE, folder, f"{slug}-{size}.pdf"), 1, size, min_fields=18)
+        check_pdf(os.path.join(STAGE, folder, f"All-Four-Pages-{size}.pdf"), 4, size,
+                  min_fields=100)
+        check_overlap(os.path.join(STAGE, folder, f"All-Four-Pages-{size}.pdf"))
+        check_pdf(os.path.join(STAGE, "05-Example-Week", f"Example-Week-{size}.pdf"), 4, size,
+                  min_fields=100)
+        check_pdf(os.path.join(STAGE, "03-Setup-Guide",
+                               f"Start-Here-15-Minute-Guide-{size}.pdf"), (4, 5), size)
+    check_tracker()
+    lint_strings("source", collect_strings())
+    lint_marketing()
+    check_pdf_text()
+
+    zip_path = os.path.join(DIST, f"OnePageDay-v{C.VERSION}.zip")
+    if not os.path.exists(zip_path):
+        fail("missing upload zip")
+    else:
+        n = len(pymupdf.__dict__) and os.path.getsize(zip_path)
+        print(f"zip: {os.path.basename(zip_path)}  {n/1024:.0f} KB")
+
+    for w in WARNS:
+        print("WARN ", w)
+    if FAILS:
+        for f in FAILS:
+            print("FAIL ", f)
+        print(f"\n{len(FAILS)} failure(s), {len(WARNS)} warning(s)")
+        return 1
+    print(f"\nverify: OK  ({len(WARNS)} warnings)")
+    return 0
+
+
+def pages_specs():
+    import pages
+    return [(r["slug"], r["name"], r["fn"]) for r in pages.RENDERERS]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

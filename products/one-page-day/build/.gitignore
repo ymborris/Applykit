@@ -1,0 +1,2 @@
+# build deps live in /home/user/Applykit/.pylibs (gitignored)
+__pycache__/

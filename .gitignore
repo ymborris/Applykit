@@ -14,3 +14,10 @@ test-results/
 # Cloudflare OpenNext staging build output (never committed)
 .open-next/
 .wrangler/
+
+# Python build deps + output for the One Page Day print product (not app code)
+.pylibs/
+products/one-page-day/dist/
+# One Page Day product previews (generated from dist/)
+products/one-page-day/preview/
+# store images are deliverables and stay tracked, see products/one-page-day/marketing/
