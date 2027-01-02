@@ -1,0 +1,5 @@
+# Netlify detects Next.js 13.5+ and provisions its current OpenNext adapter.
+# Do not pin the legacy @netlify/plugin-nextjs version.
+[build]
+  command = "npm run build"
+  publish = ".next"

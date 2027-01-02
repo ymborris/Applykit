@@ -1,0 +1,53 @@
+{
+  // Cloudflare staging for ApplyKit (OpenNext Cloudflare adapter).
+  // The default (top-level) environment is the FREE STAGING worker ("applykit"
+  // — the worker connected to this repository in the Cloudflare dashboard);
+  // `env.production` is the production worker the founder deploys manually
+  // after merge. Cloudflare Workers Builds must be configured with:
+  //   Build command:  npm run cf:build
+  //   Deploy command: npx wrangler deploy
+  //
+  // VARIABLES: this config intentionally defines NO `vars`. Founder decision
+  // (2026-12-31): the founder manages ALL variables — text and secret — in
+  // the Cloudflare dashboard (Settings → Variables and Secrets).
+  // keep_vars=true makes every `wrangler deploy` PRESERVE dashboard-set
+  // variables that are not in this config (belt and braces on top of the
+  // empty vars block). Never re-add a `vars` block and never turn keep_vars
+  // off: either would make deploys delete founder-set dashboard text vars.
+  // The dashboard "update your Wrangler configuration to keep deployments in
+  // sync" banner after dashboard edits is informational only in this setup —
+  // ignore it (do NOT click its sync button; it would write values into this
+  // file). Founder rule: never delete or edit a founder-set configuration.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The default environment must match the worker connected to this repository
+  // in the Cloudflare dashboard (founder connected "applykit").
+  "name": "applykit",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // The Workers free plan caps the compressed worker at 3,072 KiB; minification
+  // keeps us comfortably under it as features grow.
+  "minify": true,
+  "keep_vars": true,
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "env": {
+    "production": {
+      "name": "applykit-production",
+      // Same build output, same runtime flags. Variables for production are
+      // managed in the Cloudflare dashboard under this environment.
+      "assets": {
+        "binding": "ASSETS",
+        "directory": ".open-next/assets"
+      },
+      "observability": {
+        "enabled": true
+      }
+    }
+  }
+}
